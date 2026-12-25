@@ -1,0 +1,3029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WATER MUSIC — Every Step Has a Sound.</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap');
+
+    :root {
+      --bg-void: #050507;
+      --bg-glass: rgba(10, 11, 14, 0.76);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+      --border-strong: rgba(255, 255, 255, 0.28);
+      --text-primary: #f3f4f6;
+      --text-muted: rgba(226, 232, 240, 0.62);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+    }
+
+    canvas#worldCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .glass-panel {
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .grain-overlay {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      opacity: 0.045;
+      background-image: radial-gradient(rgba(255,255,255,0.65) 0.5px, transparent 0.5px);
+      background-size: 3px 3px;
+    }
+
+    .vignette-overlay {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      background: radial-gradient(circle at 50% 48%, transparent 38%, rgba(0,0,0,0.68) 100%);
+    }
+
+    /* Range inputs */
+    input[type="range"].mono-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].mono-slider::-webkit-slider-runnable-track {
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+    }
+    input[type="range"].mono-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 11px;
+      margin-top: -4px;
+      border-radius: 999px;
+      background: #f8fafc;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.7);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].mono-slider:hover::-webkit-slider-thumb {
+      transform: scale(1.22);
+    }
+
+    /* Equalizer bars */
+    .eq-bar {
+      width: 2px;
+      background: #f8fafc;
+      border-radius: 999px;
+      animation: eqPulse 0.9s ease-in-out infinite;
+    }
+    .eq-paused .eq-bar {
+      animation: none !important;
+      height: 4px !important;
+      opacity: 0.45;
+    }
+    @keyframes eqPulse {
+      0%, 100% { height: 4px; opacity: 0.55; }
+      50% { height: 15px; opacity: 1; }
+    }
+
+    /* Custom scrollbar for drawers */
+    .mono-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .mono-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .mono-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.18);
+      border-radius: 999px;
+    }
+
+    .toast-enter {
+      animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden bg-[#050507] text-neutral-100">
+
+  <!-- Infinite Monochrome Side-Scrolling Canvas -->
+  <canvas id="worldCanvas" aria-label="Water Music infinite atmospheric side-scrolling world"></canvas>
+  <div class="grain-overlay"></div>
+  <div class="vignette-overlay"></div>
+
+  <!-- Top Minimal HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 px-3 sm:px-6 pt-3 sm:pt-4 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand -->
+    <div class="pointer-events-auto flex items-center gap-3 glass-panel rounded-full px-3.5 py-2">
+      <div class="w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_12px_rgba(255,255,255,0.85)]"></div>
+      <div class="leading-none">
+        <div class="font-display text-xs sm:text-sm font-semibold tracking-[0.22em] text-white">WATER MUSIC</div>
+        <div class="hidden sm:block text-[9px] tracking-[0.24em] text-neutral-400 mt-0.5">EVERY STEP HAS A SOUND.</div>
+      </div>
+      <span class="hidden md:inline-block h-4 w-px bg-white/15 mx-1"></span>
+      <div id="zoneBadge" class="hidden md:flex items-center gap-1.5 text-[10px] tracking-[0.16em] uppercase text-neutral-300">
+        <span class="opacity-60">ZONE</span>
+        <span id="zoneName" class="text-white font-medium">Foggy Alley</span>
+      </div>
+      <span class="hidden lg:inline-block h-4 w-px bg-white/15 mx-1"></span>
+      <div id="moodBadge" class="hidden lg:flex items-center gap-1.5 text-[10px] tracking-[0.16em] uppercase text-neutral-300" title="Mood-based character animation engine">
+        <span class="opacity-60">MOOD</span>
+        <span id="moodName" class="text-white font-medium">Calm</span>
+      </div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+      <button id="openSearchBtn" type="button" title="Search songs, artists, albums, lyrics (/)" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-full px-3 sm:px-4 py-2 flex items-center gap-2 text-xs text-neutral-200">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span class="hidden sm:inline tracking-wider uppercase text-[10px] font-medium">Search</span>
+      </button>
+
+      <button id="openLibraryBtn" type="button" title="Favourites & Playlists" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-full px-3 py-2 flex items-center gap-1.5 text-xs text-neutral-200">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span class="hidden sm:inline tracking-wider uppercase text-[10px] font-medium">Library</span>
+        <span id="favCountBadge" class="text-[10px] bg-white/15 text-white px-1.5 py-0.5 rounded-full leading-none">0</span>
+      </button>
+
+      <button id="autoJumpToggle" type="button" title="Toggle auto jump & hit posters" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-full px-3 py-2 flex items-center gap-1.5 text-[10px] tracking-wider uppercase text-white">
+        <span id="autoJumpDot" class="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#fff]"></span>
+        <span class="hidden sm:inline">Auto Hit</span>
+      </button>
+
+      <button id="rainToggleBtn" type="button" title="Toggle ambient rain" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-full p-2 text-neutral-200">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 19v2"/><path d="M12 17v4"/><path d="M16 19v2"/></svg>
+      </button>
+
+      <button id="openSettingsBtn" type="button" title="Settings & Music Sources" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-full p-2 text-neutral-200">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Subtle Zone Transition Banner -->
+  <div id="zoneBanner" class="fixed top-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none opacity-0 transition-opacity duration-700 text-center">
+    <div class="text-[9px] tracking-[0.38em] uppercase text-neutral-400">Entering Zone</div>
+    <div id="zoneBannerTitle" class="font-display text-lg sm:text-xl tracking-[0.26em] uppercase text-white/90 mt-1">Foggy Alley</div>
+  </div>
+
+  <!-- First-gesture sound hint -->
+  <div id="startHint" class="fixed bottom-28 sm:bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-auto cursor-pointer glass-panel rounded-full px-4 py-2 flex items-center gap-2 text-[11px] tracking-[0.14em] uppercase text-neutral-200 hover:bg-white/15 transition">
+    <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+    Tap anywhere or press Space to awaken sound
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
+    <div id="toastText" class="glass-panel rounded-full px-4 py-2 text-xs text-white tracking-wide whitespace-nowrap"></div>
+  </div>
+
+  <!-- Bottom Floating Player Bar -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 px-3 sm:px-6 pb-3 sm:pb-4 pointer-events-none">
+    <div class="max-w-4xl mx-auto pointer-events-auto glass-panel rounded-2xl px-3 sm:px-5 py-2.5 sm:py-3">
+      <!-- Progress Bar -->
+      <div class="flex items-center gap-2.5 mb-2">
+        <span id="timeCurrent" class="text-[10px] tabular-nums text-neutral-400 w-8 text-right">0:00</span>
+        <input id="seekSlider" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek track position" class="mono-slider flex-1" />
+        <span id="timeTotal" class="text-[10px] tabular-nums text-neutral-400 w-8">0:30</span>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 sm:gap-4">
+        <!-- Active Track Info -->
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+          <div id="playerArtWrap" class="relative w-10 h-10 sm:w-11 sm:h-11 rounded-lg overflow-hidden border border-white/15 bg-neutral-900 shrink-0">
+            <img id="playerArt" alt="Album artwork" class="w-full h-full object-cover grayscale contrast-125" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <div id="playerTitle" class="text-xs sm:text-sm font-medium text-white truncate">Waiting for first poster…</div>
+              <div id="eqIndicator" class="hidden sm:flex items-end gap-[2px] h-4 shrink-0 eq-paused">
+                <div class="eq-bar" style="animation-delay:0s"></div>
+                <div class="eq-bar" style="animation-delay:0.22s"></div>
+                <div class="eq-bar" style="animation-delay:0.4s"></div>
+                <div class="eq-bar" style="animation-delay:0.15s"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-neutral-400 truncate">
+              <span id="playerArtist" class="truncate">Walk to begin</span>
+              <span class="opacity-40">•</span>
+              <span id="playerCategory" class="uppercase tracking-wider text-[9px] text-neutral-300 shrink-0">Ambient</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Transport Controls -->
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+          <button id="favBtn" type="button" title="Save to favourites (F)" class="p-2 rounded-full hover:bg-white/10 transition text-neutral-400 hover:text-white">
+            <svg id="favIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+
+          <button id="prevBtn" type="button" title="Previous track (Left Arrow)" class="p-2 rounded-full hover:bg-white/10 transition text-neutral-200">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+
+          <button id="playPauseBtn" type="button" title="Play / Pause (P)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-black hover:bg-neutral-200 active:scale-95 transition flex items-center justify-center shadow-[0_0_20px_rgba(255,255,255,0.28)]">
+            <svg id="playIcon" class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pauseIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+
+          <button id="nextBtn" type="button" title="Next track (Right Arrow)" class="p-2 rounded-full hover:bg-white/10 transition text-neutral-200">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+
+          <button id="manualJumpBtn" type="button" title="Jump & Hit upcoming poster (Space)" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-white/15 hover:bg-white/15 active:scale-95 transition text-[10px] tracking-wider uppercase text-neutral-200">
+            Jump
+          </button>
+        </div>
+
+        <!-- Volume & Speed (Desktop) -->
+        <div class="hidden md:flex items-center gap-2 w-40 justify-end shrink-0">
+          <button id="muteBtn" type="button" title="Mute / Unmute (M)" class="p-1.5 rounded-full hover:bg-white/10 transition text-neutral-300">
+            <svg id="volIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
+          <input id="volumeSlider" type="range" min="0" max="1" step="0.01" value="0.72" aria-label="Volume" class="mono-slider w-20" />
+          <button id="speedBtn" type="button" title="Walk speed" class="text-[10px] font-medium tabular-nums text-neutral-300 hover:text-white border border-white/15 rounded-full px-2 py-0.5 transition">1.0×</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Integrated Search Module -->
+  <div id="searchModal" class="fixed inset-0 z-40 hidden items-start justify-center pt-6 sm:pt-12 px-2 sm:px-4 bg-black/75 backdrop-blur-md">
+    <div class="glass-panel rounded-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <!-- Top Search or Enter URL Bar -->
+      <div class="p-3 sm:p-4 border-b border-white/10 flex items-center gap-2 sm:gap-2.5 bg-white/[0.02]">
+        <button id="closeSearchBtn" type="button" aria-label="Back to walk" title="Back to walk (Esc)" class="p-2 rounded-full hover:bg-white/10 text-neutral-300 hover:text-white shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="flex-1 flex items-center gap-2 bg-white/[0.06] border border-white/15 focus-within:border-white/40 rounded-full px-3.5 py-2 transition">
+          <svg class="w-4 h-4 text-neutral-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="searchInput" type="text" placeholder="Search or Enter URL (song, lyrics, singer, artist, album)…" autocomplete="off" class="flex-1 bg-transparent outline-none text-xs sm:text-sm text-white placeholder-neutral-500 min-w-0" />
+          <button id="clearSearchInputBtn" type="button" aria-label="Clear search" class="hidden text-neutral-400 hover:text-white p-0.5 rounded-full">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <button id="searchSubmitBtn" type="button" class="px-4 py-2 rounded-full bg-white text-black text-xs font-medium hover:bg-neutral-200 active:scale-95 transition shrink-0">Search</button>
+      </div>
+
+      <!-- View Switcher Status Bar -->
+      <div class="px-4 py-2 text-[10px] text-neutral-400 flex items-center justify-between gap-2 border-b border-white/5 bg-black/20">
+        <span id="searchStatus" class="truncate">Discover music inside Water Music · select any track to spawn its poster ahead</span>
+        <button id="closeWebViewBtn" type="button" class="hidden text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/15 text-white hover:bg-white/25 shrink-0">Back to Results</button>
+      </div>
+
+      <!-- Scrollable Main Search Body -->
+      <div id="searchBody" class="flex-1 overflow-y-auto mono-scroll p-3.5 sm:p-5 space-y-5">
+        <!-- Search History -->
+        <section id="searchHistorySection" class="hidden">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[10px] font-semibold tracking-[0.18em] uppercase text-neutral-400 flex items-center gap-1.5">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              Search History
+            </h3>
+            <button id="clearHistoryBtn" type="button" class="text-[10px] text-neutral-400 hover:text-white transition">Clear history</button>
+          </div>
+          <div id="searchHistoryChips" class="flex flex-wrap gap-1.5"></div>
+        </section>
+
+        <!-- Trending Categories -->
+        <section id="trendingCategoriesSection">
+          <h3 class="text-[10px] font-semibold tracking-[0.18em] uppercase text-neutral-400 mb-2.5">Trending Categories</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button data-query="Hindi Songs" class="quick-chip text-left px-3 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/12 hover:border-white/25 transition">
+              <div class="text-xs font-medium text-white">Hindi Songs</div>
+              <div class="text-[9px] text-neutral-400 mt-0.5">Acoustic & Soul</div>
+            </button>
+            <button data-query="Punjabi Songs" class="quick-chip text-left px-3 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/12 hover:border-white/25 transition">
+              <div class="text-xs font-medium text-white">Punjabi Songs</div>
+              <div class="text-[9px] text-neutral-400 mt-0.5">Beats & Vocals</div>
+            </button>
+            <button data-query="Bhojpuri Songs" class="quick-chip text-left px-3 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/12 hover:border-white/25 transition">
+              <div class="text-xs font-medium text-white">Bhojpuri Songs</div>
+              <div class="text-[9px] text-neutral-400 mt-0.5">Regional Hits</div>
+            </button>
+            <button data-query="English Songs" class="quick-chip text-left px-3 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/12 hover:border-white/25 transition">
+              <div class="text-xs font-medium text-white">English Songs</div>
+              <div class="text-[9px] text-neutral-400 mt-0.5">Pop & Indie</div>
+            </button>
+            <button data-query="South Indian Movie Songs" class="quick-chip text-left px-3 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/12 hover:border-white/25 transition">
+              <div class="text-xs font-medium text-white">South Movies</div>
+              <div class="text-[9px] text-neutral-400 mt-0.5">OST & Melodies</div>
+            </button>
+            <button data-query="Sad Songs" class="quick-chip text-left px-3 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/12 hover:border-white/25 transition">
+              <div class="text-xs font-medium text-white">Sad Songs</div>
+              <div class="text-[9px] text-neutral-400 mt-0.5">Melancholic</div>
+            </button>
+            <button data-query="Romantic Songs" class="quick-chip text-left px-3 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/12 hover:border-white/25 transition">
+              <div class="text-xs font-medium text-white">Romantic Songs</div>
+              <div class="text-[9px] text-neutral-400 mt-0.5">Warm & Soft</div>
+            </button>
+            <button data-query="Trending Music" class="quick-chip text-left px-3 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/12 hover:border-white/25 transition">
+              <div class="text-xs font-medium text-white">Trending Music</div>
+              <div class="text-[9px] text-neutral-400 mt-0.5">Popular Now</div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Hot Searches -->
+        <section id="hotSearchesSection">
+          <h3 class="text-[10px] font-semibold tracking-[0.18em] uppercase text-neutral-400 mb-2">Hot Searches</h3>
+          <div class="flex flex-wrap gap-1.5">
+            <button data-query="Lo-Fi Rain" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Lo-Fi Rain</button>
+            <button data-query="Ambient Piano" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Ambient Piano</button>
+            <button data-query="Midnight Drive" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Midnight Drive</button>
+            <button data-query="Slow Instrumental" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Slow Instrumental</button>
+            <button data-query="Acoustic Chill" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Acoustic Chill</button>
+            <button data-query="Dark Synthwave" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Dark Synthwave</button>
+            <button data-query="Still Water Echo" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Still Water Echo</button>
+            <button data-query="lofi chill" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Lo-Fi</button>
+            <button data-query="rain instrumental" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Rain</button>
+            <button data-query="synthwave midnight" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Synthwave</button>
+            <button data-query="minimal classical" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Classical</button>
+            <button data-query="indie acoustic" class="quick-chip text-[11px] px-3 py-1.5 rounded-full border border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/15 hover:text-white transition">Indie</button>
+          </div>
+        </section>
+
+        <!-- Search Results List -->
+        <section id="searchResultsSection">
+          <h3 id="searchResultsHeading" class="text-[10px] font-semibold tracking-[0.18em] uppercase text-neutral-400 mb-2">Tracks</h3>
+          <div id="searchResults" class="space-y-1.5"></div>
+        </section>
+
+        <!-- Related Songs & Similar Artists -->
+        <section id="searchRelatedSection" class="hidden pt-2 border-t border-white/10">
+          <h3 class="text-[10px] font-semibold tracking-[0.18em] uppercase text-neutral-400 mb-2">Related Songs & Similar Artists</h3>
+          <div id="searchRelatedResults" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+        </section>
+
+        <!-- External Source Quick Launch Bar inside Search -->
+        <section class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[10px] text-neutral-400">
+          <span>External links are not queried as search APIs.</span>
+          <div id="searchExternalLinks" class="flex flex-wrap items-center gap-1.5"></div>
+        </section>
+      </div>
+
+      <!-- Optional Embedded Source WebView Panel -->
+      <div id="embeddedWebViewPanel" class="hidden flex-1 flex-col bg-[#08090c]">
+        <div class="px-4 py-2 border-b border-white/10 flex items-center justify-between gap-2 text-[11px] text-neutral-300">
+          <span id="embeddedWebViewUrl" class="truncate text-neutral-400"></span>
+          <a id="embeddedWebViewExternal" href="#" target="_blank" rel="noopener noreferrer" class="shrink-0 px-3 py-1 rounded-full bg-white text-black text-[10px] font-medium hover:bg-neutral-200">Open Externally</a>
+        </div>
+        <div class="px-4 py-1.5 bg-white/[0.03] border-b border-white/10 text-[10px] text-neutral-400">
+          Some external websites restrict embedded viewing for security. If this frame appears blank, use <strong class="text-neutral-200">Open Externally</strong>.
+        </div>
+        <iframe id="embeddedWebViewFrame" title="External music source view" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" class="flex-1 w-full bg-white border-0 min-h-[340px]"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Library / Favourites / Playlists Drawer -->
+  <div id="libraryDrawer" class="fixed inset-0 z-40 hidden justify-end bg-black/55 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-md h-full flex flex-col border-l border-white/15">
+      <div class="p-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="font-display text-sm tracking-[0.2em] uppercase text-white">Library</h2>
+          <p class="text-[11px] text-neutral-400">Favourites, albums & custom playlists</p>
+        </div>
+        <button id="closeLibraryBtn" type="button" aria-label="Close library" class="p-1.5 rounded-full hover:bg-white/10 text-neutral-400 hover:text-white">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="px-4 pt-3 flex items-center gap-2 border-b border-white/10">
+        <button data-tab="favs" class="lib-tab pb-2.5 px-2 text-xs tracking-wider uppercase border-b-2 border-white text-white font-medium">Favourites</button>
+        <button data-tab="playlists" class="lib-tab pb-2.5 px-2 text-xs tracking-wider uppercase border-b-2 border-transparent text-neutral-400 hover:text-white">Playlists</button>
+        <button data-tab="history" class="lib-tab pb-2.5 px-2 text-xs tracking-wider uppercase border-b-2 border-transparent text-neutral-400 hover:text-white">Walk Log</button>
+        <button data-tab="related" class="lib-tab pb-2.5 px-2 text-xs tracking-wider uppercase border-b-2 border-transparent text-neutral-400 hover:text-white">Related</button>
+        <button data-tab="local" class="lib-tab pb-2.5 px-2 text-xs tracking-wider uppercase border-b-2 border-transparent text-neutral-400 hover:text-white">Local</button>
+      </div>
+
+      <div id="libraryContent" class="flex-1 overflow-y-auto mono-scroll p-4 space-y-2"></div>
+
+      <!-- Create playlist input (shown on playlists tab) -->
+      <div id="playlistCreator" class="hidden p-3 border-t border-white/10 flex items-center gap-2">
+        <input id="newPlaylistInput" type="text" placeholder="New playlist name…" class="flex-1 bg-white/5 border border-white/15 rounded-full px-3 py-1.5 text-xs text-white placeholder-neutral-500 outline-none focus:border-white/40" />
+        <button id="createPlaylistBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-white text-black text-xs font-medium hover:bg-neutral-200">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Music Sources Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm">
+    <div class="glass-panel rounded-2xl w-full max-w-2xl max-h-[86vh] flex flex-col overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="font-display text-sm sm:text-base tracking-[0.2em] uppercase text-white">Settings · Music Sources</h2>
+          <p class="text-[11px] text-neutral-400 mt-0.5">Modular source adapters, local audio import & user-provided external links</p>
+        </div>
+        <button id="closeSettingsBtn" type="button" aria-label="Close settings" class="p-1.5 rounded-full hover:bg-white/10 text-neutral-400 hover:text-white">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto mono-scroll p-4 sm:p-5 space-y-5">
+        <!-- Authorized Adapters -->
+        <section>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-[11px] font-semibold tracking-[0.18em] uppercase text-neutral-300">Authorized Playback Adapters</h3>
+            <span class="text-[10px] text-neutral-500">Modular Registry</span>
+          </div>
+          <div id="adapterList" class="space-y-2"></div>
+        </section>
+
+        <!-- Local Audio Import -->
+        <section class="rounded-xl border border-white/10 bg-white/[0.03] p-3.5 sm:p-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-medium text-white">Import Local Audio Files</div>
+              <p class="text-[11px] text-neutral-400 mt-0.5">Add legally obtained MP3, WAV, M4A, or OGG files stored on your device. They stay strictly in your browser session.</p>
+            </div>
+            <button id="importLocalBtn" type="button" class="shrink-0 px-3.5 py-2 rounded-full bg-white text-black text-xs font-medium hover:bg-neutral-200 transition">Choose Files</button>
+          </div>
+          <div id="localCountNote" class="text-[10px] text-neutral-400 mt-2">0 local tracks imported</div>
+        </section>
+
+        <!-- External User-Provided Music Source Links -->
+        <section>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[11px] font-semibold tracking-[0.18em] uppercase text-neutral-300">External Music Source Links</h3>
+            <span class="text-[10px] text-neutral-500">External launch only</span>
+          </div>
+          <p class="text-[11px] text-neutral-400 mb-3">
+            External links open in your browser or supported app. They are never queried as search APIs, scraped for protected content, or used to bypass DRM.
+          </p>
+          <div id="externalLinksList" class="space-y-2 mb-3"></div>
+
+          <!-- Add new external source link -->
+          <form id="addExternalSourceForm" class="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2.5">
+            <div class="text-[10px] uppercase tracking-[0.16em] text-neutral-300 font-medium">Add Music Source Link</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="extSourceName" type="text" placeholder="Source name (e.g. Bandcamp)" class="bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-neutral-500 outline-none focus:border-white/40" required />
+              <input id="extSourceNote" type="text" placeholder="Label / type (optional)" class="bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-neutral-500 outline-none focus:border-white/40" />
+            </div>
+            <div class="flex gap-2">
+              <input id="extSourceUrl" type="url" placeholder="https://… or http://…" class="flex-1 bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-neutral-500 outline-none focus:border-white/40" required />
+              <button type="submit" class="px-4 py-2 rounded-lg bg-white text-black text-xs font-medium hover:bg-neutral-200 transition shrink-0">Add</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Mood Animation Engine Settings -->
+        <section class="rounded-xl border border-white/10 bg-white/[0.03] p-3.5 sm:p-4 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-medium text-white">AI Mood-Based Animation Engine</div>
+            <p class="text-[11px] text-neutral-400 mt-0.5">Dynamically adapts walk pace, posture lean, scarf motion, rain slant, and glow from each track’s metadata.</p>
+          </div>
+          <button id="moodEngineToggle" type="button" class="px-3 py-1.5 rounded-full border border-white/25 bg-white text-black text-[10px] font-semibold tracking-wider uppercase shrink-0">ON</button>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Local Audio File Input -->
+  <input id="localFileInput" type="file" accept="audio/*" multiple class="hidden" />
+
+  <!-- Hidden HTML5 Audio Element for Online Streaming & Local File Playback -->
+  <audio id="streamAudio" crossorigin="anonymous" preload="auto"></audio>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. ZONES & ORIGINAL CURATED ATMOSPHERIC SOUNDTRACK
+      // ============================================================
+      const ZONES = [
+        {
+          id: 'foggy-alley',
+          name: 'Foggy Alley',
+          category: 'Ambient Piano',
+          fogTop: '#17191f',
+          fogMid: '#2f333d',
+          fogBottom: '#0b0c10',
+          lampTint: 'rgba(245, 248, 255, 0.22)',
+          rainAngle: 0.14,
+          rainDensity: 0.9,
+          buildingStyle: 'narrow'
+        },
+        {
+          id: 'mist-harbor',
+          name: 'Mist Harbor',
+          category: 'Lo-Fi Downtempo',
+          fogTop: '#10141a',
+          fogMid: '#252c36',
+          fogBottom: '#080a0e',
+          lampTint: 'rgba(225, 238, 255, 0.24)',
+          rainAngle: 0.22,
+          rainDensity: 1.15,
+          buildingStyle: 'industrial'
+        },
+        {
+          id: 'glass-overpass',
+          name: 'Glass Overpass',
+          category: 'Minimal Synth',
+          fogTop: '#141418',
+          fogMid: '#3a3c46',
+          fogBottom: '#09090c',
+          lampTint: 'rgba(255, 255, 255, 0.25)',
+          rainAngle: 0.08,
+          rainDensity: 0.55,
+          buildingStyle: 'monolith'
+        },
+        {
+          id: 'silent-conservatory',
+          name: 'Silent Conservatory',
+          category: 'Chamber Strings',
+          fogTop: '#18181c',
+          fogMid: '#303138',
+          fogBottom: '#0c0c0f',
+          lampTint: 'rgba(248, 244, 236, 0.22)',
+          rainAngle: 0.12,
+          rainDensity: 0.7,
+          buildingStyle: 'arched'
+        },
+        {
+          id: 'midnight-station',
+          name: 'Midnight Station',
+          category: 'Dark Electronica',
+          fogTop: '#0d0e12',
+          fogMid: '#23262f',
+          fogBottom: '#060709',
+          lampTint: 'rgba(235, 240, 255, 0.26)',
+          rainAngle: 0.26,
+          rainDensity: 1.25,
+          buildingStyle: 'station'
+        }
+      ];
+
+      // Built-in original procedural compositions (guaranteeing real sound everywhere)
+      const BUILTIN_TRACKS = [
+        {
+          id: 'wm-01',
+          title: 'Still Water Echo',
+          singer: 'Nocturne Unit',
+          artist: 'Nocturne Unit',
+          album: 'Monochrome Steps',
+          category: 'Ambient Piano',
+          zoneId: 'foggy-alley',
+          duration: 36,
+          lyricsMood: 'rain street shadow quiet footsteps fog lantern echo',
+          source: 'synth',
+          bpm: 64,
+          root: 220, // A3
+          scale: [0, 2, 3, 7, 10, 12],
+          seed: 11
+        },
+        {
+          id: 'wm-02',
+          title: 'Paper Lanterns in Grey',
+          singer: 'K. Mori',
+          artist: 'K. Mori',
+          album: 'After the Last Lamp',
+          category: 'Ambient Piano',
+          zoneId: 'foggy-alley',
+          duration: 34,
+          lyricsMood: 'lantern paper grey night calm window drift',
+          source: 'synth',
+          bpm: 58,
+          root: 196, // G3
+          scale: [0, 3, 5, 7, 10, 12],
+          seed: 23
+        },
+        {
+          id: 'wm-03',
+          title: 'Concrete Tide',
+          singer: 'Harbor Tape',
+          artist: 'Harbor Tape',
+          album: 'Salt & Fog',
+          category: 'Lo-Fi Downtempo',
+          zoneId: 'mist-harbor',
+          duration: 38,
+          lyricsMood: 'harbor tide pier distant bell slow ocean mist',
+          source: 'synth',
+          bpm: 74,
+          root: 174.61, // F3
+          scale: [0, 2, 3, 5, 7, 9],
+          seed: 37
+        },
+        {
+          id: 'wm-04',
+          title: 'Distant Foghorn',
+          singer: 'Soren L.',
+          artist: 'Soren L.',
+          album: 'Dockline Sketches',
+          category: 'Lo-Fi Downtempo',
+          zoneId: 'mist-harbor',
+          duration: 32,
+          lyricsMood: 'foghorn dock vessel silhouette night tide',
+          source: 'synth',
+          bpm: 68,
+          root: 164.81, // E3
+          scale: [0, 2, 3, 7, 8, 12],
+          seed: 49
+        },
+        {
+          id: 'wm-05',
+          title: 'Overpass Signal',
+          singer: 'Pale Static',
+          artist: 'Pale Static',
+          album: 'Vertical Hours',
+          category: 'Minimal Synth',
+          zoneId: 'glass-overpass',
+          duration: 36,
+          lyricsMood: 'bridge glass pulse signal skyline electric dusk',
+          source: 'synth',
+          bpm: 86,
+          root: 246.94, // B3
+          scale: [0, 2, 3, 7, 10, 14],
+          seed: 61
+        },
+        {
+          id: 'wm-06',
+          title: 'Ghost Frequency',
+          singer: 'Mono Sector',
+          artist: 'Mono Sector',
+          album: 'Silver Wires',
+          category: 'Minimal Synth',
+          zoneId: 'glass-overpass',
+          duration: 35,
+          lyricsMood: 'wire hum horizon glass tower midnight glow',
+          source: 'synth',
+          bpm: 92,
+          root: 207.65, // G#3
+          scale: [0, 3, 5, 7, 10, 12],
+          seed: 73
+        },
+        {
+          id: 'wm-07',
+          title: 'Empty Hallway Study',
+          singer: 'C. Vance',
+          artist: 'C. Vance',
+          album: 'Four Walls',
+          category: 'Chamber Strings',
+          zoneId: 'silent-conservatory',
+          duration: 40,
+          lyricsMood: 'hallway strings marble silence breath wooden floor',
+          source: 'synth',
+          bpm: 56,
+          root: 146.83, // D3
+          scale: [0, 2, 3, 5, 7, 10],
+          seed: 85
+        },
+        {
+          id: 'wm-08',
+          title: 'Rain on the Glass Dome',
+          singer: 'Ensemble Zero',
+          artist: 'Ensemble Zero',
+          album: 'Conservatory',
+          category: 'Chamber Strings',
+          zoneId: 'silent-conservatory',
+          duration: 37,
+          lyricsMood: 'dome rain cello botanical shadow winter',
+          source: 'synth',
+          bpm: 60,
+          root: 261.63, // C4
+          scale: [0, 2, 3, 7, 8, 12],
+          seed: 97
+        },
+        {
+          id: 'wm-09',
+          title: 'Platform Four',
+          singer: 'Subway Drift',
+          artist: 'Subway Drift',
+          album: '02:14 Departure',
+          category: 'Dark Electronica',
+          zoneId: 'midnight-station',
+          duration: 36,
+          lyricsMood: 'platform train clock echo tunnel steel night',
+          source: 'synth',
+          bpm: 100,
+          root: 130.81, // C3
+          scale: [0, 3, 5, 6, 7, 10],
+          seed: 109
+        },
+        {
+          id: 'wm-10',
+          title: 'Last Ticket Home',
+          singer: 'Vespera',
+          artist: 'Vespera',
+          album: 'Nightbound',
+          category: 'Dark Electronica',
+          zoneId: 'midnight-station',
+          duration: 38,
+          lyricsMood: 'ticket tracks headlight window memory rain',
+          source: 'synth',
+          bpm: 84,
+          root: 185.0, // F#3
+          scale: [0, 2, 3, 7, 9, 12],
+          seed: 121
+        }
+      ];
+
+      // ============================================================
+      // 2. PROCEDURAL MONOCHROME ALBUM ART GENERATOR
+      // ============================================================
+      const artCache = new Map();
+      function generateMonoArtwork(track) {
+        if (track.artworkUrl) return track.artworkUrl;
+        if (artCache.has(track.id)) return artCache.get(track.id);
+
+        const c = document.createElement('canvas');
+        c.width = 240;
+        c.height = 240;
+        const g = c.getContext('2d');
+        let s = track.seed || (track.title.length * 17 + 7);
+        const rnd = () => {
+          s = (s * 16807) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+
+        // Base atmospheric gradient
+        const grad = g.createLinearGradient(0, 0, 0, 240);
+        const v1 = Math.floor(14 + rnd() * 26);
+        const v2 = Math.floor(65 + rnd() * 75);
+        const v3 = Math.floor(8 + rnd() * 14);
+        grad.addColorStop(0, `rgb(${v1},${v1},${v1+4})`);
+        grad.addColorStop(0.62, `rgb(${v2},${v2},${v2+6})`);
+        grad.addColorStop(1, `rgb(${v3},${v3},${v3+2})`);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 240, 240);
+
+        // Glowing moon / fog circle
+        const cx = 60 + rnd() * 120;
+        const cy = 50 + rnd() * 80;
+        const r = 24 + rnd() * 48;
+        const rg = g.createRadialGradient(cx, cy, 2, cx, cy, r * 2.1);
+        rg.addColorStop(0, 'rgba(255,255,255,0.88)');
+        rg.addColorStop(0.45, 'rgba(220,226,235,0.22)');
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = rg;
+        g.beginPath();
+        g.arc(cx, cy, r * 2.1, 0, Math.PI * 2);
+        g.fill();
+
+        // Architectural silhouettes or waves
+        const style = Math.floor(rnd() * 3);
+        g.fillStyle = '#08090c';
+        if (style === 0) {
+          for (let i = 0; i < 7; i++) {
+            const bw = 20 + rnd() * 38;
+            const bx = i * 32 - 8 + rnd() * 10;
+            const bh = 60 + rnd() * 110;
+            g.fillRect(bx, 240 - bh, bw, bh);
+          }
+        } else if (style === 1) {
+          // Concentric water ripples
+          g.strokeStyle = 'rgba(255,255,255,0.35)';
+          for (let i = 1; i <= 6; i++) {
+            g.lineWidth = Math.max(1, 3 - i * 0.3);
+            g.beginPath();
+            g.ellipse(120, 178, i * 24, i * 7, 0, 0, Math.PI * 2);
+            g.stroke();
+          }
+        } else {
+          // Minimalist diagonal rain shafts & silhouette pillar
+          g.fillStyle = 'rgba(10,11,14,0.92)';
+          g.fillRect(88 + rnd() * 40, 60, 16 + rnd() * 16, 180);
+          g.strokeStyle = 'rgba(255,255,255,0.22)';
+          g.lineWidth = 1;
+          for (let i = 0; i < 18; i++) {
+            const rx = rnd() * 240;
+            const ry = rnd() * 200;
+            g.beginPath();
+            g.moveTo(rx, ry);
+            g.lineTo(rx - 10, ry + 34);
+            g.stroke();
+          }
+        }
+
+        // Subtle grain & frame
+        g.strokeStyle = 'rgba(255,255,255,0.18)';
+        g.lineWidth = 2;
+        g.strokeRect(10, 10, 220, 220);
+
+        const dataUrl = c.toDataURL('image/png');
+        artCache.set(track.id, dataUrl);
+        return dataUrl;
+      }
+
+      // ============================================================
+      // 3. AUDIO ENGINE (REAL ONLINE STREAM + WEB AUDIO SYNTH + RAIN)
+      // ============================================================
+      const streamAudio = document.getElementById('streamAudio');
+
+      const AudioEngine = {
+        ctx: null,
+        masterGain: null,
+        rainGain: null,
+        rainSource: null,
+        synthTimer: null,
+        synthStep: 0,
+        volume: 0.72,
+        muted: false,
+        rainEnabled: true,
+        isPlaying: false,
+        mode: 'synth', // 'synth' | 'stream'
+        currentTrack: null,
+        synthElapsed: 0,
+        synthStartAt: 0,
+
+        ensureCtx() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.muted ? 0 : this.volume;
+            this.masterGain.connect(this.ctx.destination);
+            this.initRain();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        },
+
+        initRain() {
+          if (!this.ctx || this.rainSource) return;
+          const sr = this.ctx.sampleRate;
+          const bufferSize = sr * 2.5;
+          const buffer = this.ctx.createBuffer(1, bufferSize, sr);
+          const data = buffer.getChannelData(0);
+          let last = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (last + 0.04 * white) / 1.04;
+            last = data[i];
+            data[i] *= 2.4;
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buffer;
+          src.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1150;
+          filter.Q.value = 0.55;
+
+          const gain = this.ctx.createGain();
+          gain.gain.value = this.rainEnabled ? 0.14 : 0;
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.masterGain);
+          src.start();
+          this.rainSource = src;
+          this.rainGain = gain;
+        },
+
+        setRain(enabled) {
+          this.rainEnabled = enabled;
+          if (this.rainGain && this.ctx) {
+            this.rainGain.gain.setTargetAtTime(enabled ? 0.14 : 0, this.ctx.currentTime, 0.25);
+          }
+        },
+
+        setVolume(val) {
+          this.volume = Math.max(0, Math.min(1, val));
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.04);
+          }
+          streamAudio.volume = this.muted ? 0 : this.volume;
+        },
+
+        setMuted(muted) {
+          this.muted = muted;
+          this.setVolume(this.volume);
+        },
+
+        playHitChime() {
+          const ctx = this.ensureCtx();
+          if (!ctx || this.muted) return;
+          const now = ctx.currentTime;
+          const freqs = [523.25, 659.25, 1046.5];
+          freqs.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = idx === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(f, now + idx * 0.035);
+            g.gain.setValueAtTime(0.0001, now + idx * 0.035);
+            g.gain.exponentialRampToValueAtTime(0.09 / (idx + 1), now + idx * 0.035 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+            osc.connect(g);
+            g.connect(this.masterGain);
+            osc.start(now + idx * 0.035);
+            osc.stop(now + 1.25);
+          });
+        },
+
+        playFootstep() {
+          if (!this.ctx || this.ctx.state !== 'running' || this.muted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(92 + Math.random() * 18, now);
+          osc.frequency.exponentialRampToValueAtTime(34, now + 0.065);
+          g.gain.setValueAtTime(0.028, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+          osc.connect(g);
+          g.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.085);
+        },
+
+        stopSynth() {
+          if (this.synthTimer) {
+            clearInterval(this.synthTimer);
+            this.synthTimer = null;
+          }
+        },
+
+        startSynthForTrack(track, startOffset = 0) {
+          this.stopSynth();
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+
+          this.mode = 'synth';
+          this.currentTrack = track;
+          this.synthElapsed = startOffset;
+          this.synthStartAt = performance.now() - startOffset * 1000;
+          this.synthStep = 0;
+          this.isPlaying = true;
+
+          const bpm = track.bpm || 66;
+          const stepMs = (60 / bpm) * 500; // eighth notes
+          const root = track.root || 220;
+          const scale = track.scale || [0, 2, 3, 7, 10, 12];
+          let seed = (track.seed || 17) + 1;
+          const nextRand = () => {
+            seed = (seed * 48271) % 2147483647;
+            return seed / 2147483647;
+          };
+
+          const triggerStep = () => {
+            if (!this.isPlaying || this.mode !== 'synth' || !this.ctx || this.ctx.state !== 'running') return;
+            const now = this.ctx.currentTime;
+            const s = this.synthStep++;
+
+            // Deep warm sub-pad every 8 steps
+            if (s % 8 === 0) {
+              const chordDegrees = [0, 2, 4];
+              const shift = (Math.floor(s / 8) % 4 === 2) ? -2 : (Math.floor(s / 8) % 4 === 3 ? -5 : 0);
+              chordDegrees.forEach((degIdx, i) => {
+                const semi = scale[degIdx % scale.length] + shift;
+                const freq = root * 0.5 * Math.pow(2, semi / 12);
+                const osc = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const g = this.ctx.createGain();
+                osc.type = i === 0 ? 'sine' : 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(420, now);
+                filter.frequency.linearRampToValueAtTime(780, now + 1.8);
+                filter.frequency.linearRampToValueAtTime(340, now + 3.6);
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.linearRampToValueAtTime(i === 0 ? 0.085 : 0.042, now + 0.8);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + 3.9);
+                osc.connect(filter);
+                filter.connect(g);
+                g.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 4.0);
+              });
+            }
+
+            // Delicate piano / chime melody note
+            if (nextRand() > 0.32 || s % 4 === 0) {
+              const semi = scale[Math.floor(nextRand() * scale.length)];
+              const octave = nextRand() > 0.65 ? 2 : 1;
+              const freq = root * octave * Math.pow(2, semi / 12);
+              const osc = this.ctx.createOscillator();
+              const g = this.ctx.createGain();
+              osc.type = track.category === 'Minimal Synth' ? 'triangle' : 'sine';
+              osc.frequency.setValueAtTime(freq, now);
+              g.gain.setValueAtTime(0.0001, now);
+              g.gain.exponentialRampToValueAtTime(0.075, now + 0.025);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + 1.7);
+              osc.connect(g);
+              g.connect(this.masterGain);
+              osc.start(now);
+              osc.stop(now + 1.75);
+            }
+
+            // Subtle lo-fi pulse kick for downtempo / station zones
+            if ((track.category === 'Lo-Fi Downtempo' || track.category === 'Dark Electronica') && s % 4 === 0) {
+              const kick = this.ctx.createOscillator();
+              const kg = this.ctx.createGain();
+              kick.type = 'sine';
+              kick.frequency.setValueAtTime(115, now);
+              kick.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+              kg.gain.setValueAtTime(0.11, now);
+              kg.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+              kick.connect(kg);
+              kg.connect(this.masterGain);
+              kick.start(now);
+              kick.stop(now + 0.2);
+            }
+          };
+
+          triggerStep();
+          this.synthTimer = setInterval(triggerStep, stepMs);
+        },
+
+        async playTrack(track) {
+          this.ensureCtx();
+          this.stopSynth();
+          streamAudio.pause();
+          this.currentTrack = track;
+          applyMoodForTrack(track);
+
+          if (track.previewUrl) {
+            try {
+              this.mode = 'stream';
+              streamAudio.src = track.previewUrl;
+              streamAudio.currentTime = 0;
+              streamAudio.volume = this.muted ? 0 : this.volume;
+              await streamAudio.play();
+              this.isPlaying = true;
+              updatePlayerUI();
+              return;
+            } catch (err) {
+              // Seamless fallback to procedural atmospheric sound if preview stream fails
+              showToast('Streaming unavailable — playing atmospheric mix');
+            }
+          }
+          this.startSynthForTrack(track, 0);
+          updatePlayerUI();
+        },
+
+        togglePlayPause() {
+          this.ensureCtx();
+          if (!this.currentTrack) {
+            playNextTrack();
+            return;
+          }
+          if (this.isPlaying) {
+            this.isPlaying = false;
+            if (this.mode === 'stream') {
+              streamAudio.pause();
+            } else {
+              this.synthElapsed = (performance.now() - this.synthStartAt) / 1000;
+              this.stopSynth();
+            }
+          } else {
+            this.isPlaying = true;
+            if (this.mode === 'stream') {
+              streamAudio.play().catch(() => this.startSynthForTrack(this.currentTrack, 0));
+            } else {
+              this.startSynthForTrack(this.currentTrack, this.synthElapsed);
+            }
+          }
+          updatePlayerUI();
+        },
+
+        getProgress() {
+          if (!this.currentTrack) return { current: 0, total: 30 };
+          if (this.mode === 'stream') {
+            const total = isFinite(streamAudio.duration) && streamAudio.duration > 0 ? streamAudio.duration : 30;
+            return { current: streamAudio.currentTime || 0, total };
+          }
+          const total = this.currentTrack.duration || 36;
+          let current = this.isPlaying ? (performance.now() - this.synthStartAt) / 1000 : this.synthElapsed;
+          if (current >= total) {
+            current = current % total;
+            this.synthStartAt = performance.now() - current * 1000;
+          }
+          return { current, total };
+        },
+
+        seek(seconds) {
+          if (!this.currentTrack) return;
+          if (this.mode === 'stream' && isFinite(streamAudio.duration)) {
+            streamAudio.currentTime = Math.max(0, Math.min(streamAudio.duration, seconds));
+          } else {
+            this.synthElapsed = Math.max(0, Math.min(this.currentTrack.duration || 36, seconds));
+            this.synthStartAt = performance.now() - this.synthElapsed * 1000;
+          }
+        }
+      };
+
+      streamAudio.addEventListener('ended', () => {
+        AudioEngine.isPlaying = false;
+        updatePlayerUI();
+      });
+
+      // ============================================================
+      // 4. STORAGE & STATE (FAVOURITES, PLAYLISTS, HISTORY)
+      // ============================================================
+      const STORAGE_KEY = 'water_music_state_v1';
+      const DEFAULT_EXTERNAL_SOURCES = [
+        {
+          id: 'ext-vidmate',
+          name: 'VidMate',
+          url: 'http://www.vidmate.mobi/puredownload?p=Mjg&f=co',
+          note: 'User-provided external app / download link (not an API)',
+          enabled: true,
+          userProvided: true
+        }
+      ];
+
+      let savedState = {
+        favourites: [],
+        playlists: [
+          { id: 'pl-night-walk', name: 'Late Night Walk', tracks: [BUILTIN_TRACKS[0], BUILTIN_TRACKS[2]] }
+        ],
+        history: [],
+        searchHistory: [],
+        externalSources: DEFAULT_EXTERNAL_SOURCES.map(s => ({ ...s })),
+        adapterEnabled: {
+          'builtin-synth': true,
+          'itunes-preview': true,
+          'local-files': true
+        },
+        moodEngineEnabled: true
+      };
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.favourites)) savedState.favourites = parsed.favourites;
+          if (Array.isArray(parsed.playlists)) savedState.playlists = parsed.playlists;
+          if (Array.isArray(parsed.history)) savedState.history = parsed.history;
+          if (Array.isArray(parsed.searchHistory)) savedState.searchHistory = parsed.searchHistory;
+          if (Array.isArray(parsed.externalSources)) savedState.externalSources = parsed.externalSources;
+          if (parsed.adapterEnabled && typeof parsed.adapterEnabled === 'object') {
+            savedState.adapterEnabled = { ...savedState.adapterEnabled, ...parsed.adapterEnabled };
+          }
+          if (typeof parsed.moodEngineEnabled === 'boolean') {
+            savedState.moodEngineEnabled = parsed.moodEngineEnabled;
+          }
+        }
+      } catch (_) {}
+
+      // Session-only imported local audio tracks (keeps object URLs safe and private)
+      const localTracks = [];
+      let cachedOnlineTracks = [];
+
+      // ============================================================
+      // 4B. MODULAR MUSIC SOURCE ADAPTER REGISTRY
+      // ============================================================
+      const MusicSourceRegistry = {
+        adapters: new Map(),
+        register(adapter) {
+          this.adapters.set(adapter.id, adapter);
+        },
+        getAll() {
+          return Array.from(this.adapters.values());
+        },
+        isEnabled(id) {
+          return savedState.adapterEnabled[id] !== false;
+        },
+        toggle(id) {
+          savedState.adapterEnabled[id] = !this.isEnabled(id);
+          persistState();
+          renderSettings();
+        },
+        async searchAll(query) {
+          const results = [];
+          const q = (query || '').trim();
+          for (const adapter of this.adapters.values()) {
+            if (!this.isEnabled(adapter.id) || typeof adapter.search !== 'function') continue;
+            try {
+              const items = await adapter.search(q);
+              if (Array.isArray(items)) results.push(...items);
+            } catch (_) {}
+          }
+          return results;
+        }
+      };
+
+      // Adapter 1: Built-in Procedural Atmospheric Synth
+      MusicSourceRegistry.register({
+        id: 'builtin-synth',
+        name: 'Atmospheric Synth',
+        type: 'Built-in Web Audio',
+        description: 'Procedural monochrome piano, strings, rain, and downtempo soundscapes.',
+        async search(q) {
+          return BUILTIN_TRACKS.filter(t => {
+            if (!q) return true;
+            const hay = `${t.title} ${t.singer || ''} ${t.artist} ${t.album} ${t.category} ${t.lyricsMood || ''}`.toLowerCase();
+            return hay.includes(q.toLowerCase());
+          });
+        }
+      });
+
+      // Adapter 2: Authorized Online Search & 30s Previews (iTunes Search API)
+      MusicSourceRegistry.register({
+        id: 'itunes-preview',
+        name: 'iTunes Search Previews',
+        type: 'Authorized Online API',
+        description: 'Public song search, album artwork, metadata, and 30-second previews.',
+        async search(q) {
+          if (!q || q.length < 2) return [];
+          try {
+            const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=10`;
+            const res = await fetch(url);
+            if (!res.ok) return [];
+            const data = await res.json();
+          const mapped = (data.results || [])
+            .filter(item => item.previewUrl)
+            .map(item => ({
+              id: `itunes-${item.trackId}`,
+              title: item.trackName || 'Untitled',
+              singer: item.artistName || 'Unknown Artist',
+              artist: item.artistName || 'Unknown Artist',
+              album: item.collectionName || 'Single',
+              category: item.primaryGenreName || 'Online Stream',
+              artworkUrl: (item.artworkUrl100 || '').replace('100x100', '300x300'),
+              previewUrl: item.previewUrl,
+              duration: 30,
+              source: 'stream',
+              adapterId: 'itunes-preview'
+            }));
+            cachedOnlineTracks = [...mapped, ...cachedOnlineTracks.filter(c => !mapped.some(m => m.id === c.id))].slice(0, 40);
+            return mapped;
+          } catch (_) {
+            return [];
+          }
+        }
+      });
+
+      // Adapter 3: Local User-Owned Audio Files
+      MusicSourceRegistry.register({
+        id: 'local-files',
+        name: 'Local Device Audio',
+        type: 'User-Owned Files',
+        description: 'Plays legally obtained local audio files directly in your browser without uploading.',
+        async search(q) {
+          return localTracks.filter(t => {
+            if (!q) return true;
+            const hay = `${t.title} ${t.artist} ${t.album} ${t.category}`.toLowerCase();
+            return hay.includes(q.toLowerCase());
+          });
+        }
+      });
+
+      // Metadata Combiner: Related Songs across built-in, online-cached & local tracks
+      function getRelatedTracks(track, limit = 8) {
+        const poolMap = new Map();
+        [...localTracks, ...cachedOnlineTracks, ...BUILTIN_TRACKS, ...savedState.favourites].forEach(t => {
+          if (t && t.id) poolMap.set(t.id, t);
+        });
+        const pool = Array.from(poolMap.values());
+        if (!track) return pool.slice(0, limit);
+
+        const targetWords = `${track.title} ${track.artist} ${track.singer || ''} ${track.album || ''} ${track.category || ''} ${track.lyricsMood || ''}`
+          .toLowerCase()
+          .split(/\W+/)
+          .filter(w => w.length > 2);
+
+        return pool
+          .filter(t => t.id !== track.id)
+          .map(t => {
+            let score = 0;
+            if (t.artist && track.artist && t.artist.toLowerCase() === track.artist.toLowerCase()) score += 6;
+            if (t.album && track.album && t.album.toLowerCase() === track.album.toLowerCase()) score += 4;
+            if (t.category && track.category && t.category.toLowerCase() === track.category.toLowerCase()) score += 3;
+            const hay = `${t.title} ${t.artist} ${t.album || ''} ${t.category || ''} ${t.lyricsMood || ''}`.toLowerCase();
+            targetWords.forEach(w => { if (hay.includes(w)) score += 1; });
+            return { track: t, score };
+          })
+          .sort((a, b) => b.score - a.score)
+          .slice(0, limit)
+          .map(x => x.track);
+      }
+
+      // ============================================================
+      // 4C. AI MOOD-BASED CHARACTER ANIMATION ENGINE
+      // ============================================================
+      const MOOD_PROFILES = {
+        calm: { label: 'Calm', walkMult: 0.94, lean: 0.12, scarfAmp: 1.5, rainBoost: 0.85, aura: 0.12 },
+        melancholic: { label: 'Melancholic', walkMult: 0.84, lean: 0.20, scarfAmp: 1.2, rainBoost: 1.25, aura: 0.18 },
+        nocturnal: { label: 'Nocturnal', walkMult: 1.02, lean: 0.16, scarfAmp: 2.3, rainBoost: 1.08, aura: 0.24 },
+        energetic: { label: 'Kinetic', walkMult: 1.24, lean: 0.26, scarfAmp: 3.6, rainBoost: 1.35, aura: 0.34 },
+        ethereal: { label: 'Ethereal', walkMult: 0.90, lean: 0.08, scarfAmp: 2.8, rainBoost: 0.65, aura: 0.28 }
+      };
+
+      let currentMood = { ...MOOD_PROFILES.calm };
+      let targetMood = { ...MOOD_PROFILES.calm };
+
+      function analyzeTrackMood(track) {
+        if (!track) return MOOD_PROFILES.calm;
+        const text = `${track.title} ${track.category || ''} ${track.album || ''} ${track.lyricsMood || ''}`.toLowerCase();
+        const bpm = track.bpm || 0;
+        if (bpm >= 92 || /(rock|pop|dance|electronic|electro|synth|beat|night|pulse|signal|platform)/.test(text)) {
+          return bpm >= 96 || /(rock|dance|pop|beat)/.test(text) ? MOOD_PROFILES.energetic : MOOD_PROFILES.nocturnal;
+        }
+        if (/(rain|fog|shadow|empty|grey|gray|alone|sad|silent|winter|echo)/.test(text)) {
+          return MOOD_PROFILES.melancholic;
+        }
+        if (/(chamber|string|glass|dome|dream|ambient|sky|cloud|ethereal|drift)/.test(text)) {
+          return MOOD_PROFILES.ethereal;
+        }
+        return MOOD_PROFILES.calm;
+      }
+
+      function applyMoodForTrack(track) {
+        targetMood = savedState.moodEngineEnabled ? analyzeTrackMood(track) : MOOD_PROFILES.calm;
+        const el = document.getElementById('moodName');
+        if (el) el.textContent = savedState.moodEngineEnabled ? targetMood.label : 'Neutral';
+      }
+
+      function persistState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
+        } catch (_) {}
+      }
+
+      function isFav(trackId) {
+        return savedState.favourites.some(t => t.id === trackId);
+      }
+
+      function toggleFavourite(track) {
+        if (!track) return;
+        const idx = savedState.favourites.findIndex(t => t.id === track.id);
+        if (idx >= 0) {
+          savedState.favourites.splice(idx, 1);
+          showToast('Removed from Favourites');
+        } else {
+          savedState.favourites.unshift(track);
+          showToast('Saved to Favourites');
+        }
+        persistState();
+        updatePlayerUI();
+        if (currentLibTab === 'favs') renderLibrary();
+      }
+
+      function addToHistory(track) {
+        savedState.history = [track, ...savedState.history.filter(t => t.id !== track.id)].slice(0, 30);
+        persistState();
+      }
+
+      // ============================================================
+      // 5. INFINITE WORLD, BUILDINGS, POSTERS & BOY CHARACTER
+      // ============================================================
+      const canvas = document.getElementById('worldCanvas');
+      const ctx = canvas.getContext('2d');
+
+      let W = 1280;
+      let H = 720;
+      let DPR = 1;
+      let groundY = 560;
+
+      function resizeCanvas() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        groundY = Math.round(H * 0.77);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // World state
+      const WORLD = {
+        cameraX: 0,
+        speedMult: 1.0,
+        autoJump: true,
+        time: 0,
+        zoneIndex: 0,
+        lastZoneChangeX: 0,
+        cameraShake: 0,
+        cameraZoom: 1,
+        nextBuildingX: -200,
+        nextLampX: 80,
+        nextPosterX: 430,
+        posterCounter: 0,
+        buildings: [],
+        lamps: [],
+        posters: [],
+        ripples: [],
+        particles: [],
+        rain: [],
+        fogPuffs: [],
+        activePosterId: null,
+        posterQueueIdx: 0,
+        hasInteracted: false
+      };
+
+      // The Small Black Silhouette Boy
+      const BOY = {
+        x: 240, // world X updated continuously
+        yOffset: 0, // height above ground (negative = up)
+        vy: 0,
+        state: 'walk', // 'walk' | 'crouch' | 'jump' | 'land'
+        walkPhase: 0,
+        lastFootSign: 1,
+        armExtend: 0, // 0..1 forward reach to hit poster
+        targetPoster: null,
+        hasHitTarget: false,
+        stateTimer: 0,
+        scarfPoints: Array.from({ length: 7 }, () => ({ x: 0, y: 0 })),
+        glowIntensity: 0
+      };
+
+      // Initialize ambient rain & drifting fog
+      for (let i = 0; i < 110; i++) {
+        WORLD.rain.push({
+          x: Math.random() * 1800,
+          y: Math.random() * 1000,
+          len: 12 + Math.random() * 18,
+          spd: 380 + Math.random() * 240,
+          alpha: 0.08 + Math.random() * 0.16
+        });
+      }
+      for (let i = 0; i < 14; i++) {
+        WORLD.fogPuffs.push({
+          x: Math.random() * 1800,
+          y: 0.35 + Math.random() * 0.45,
+          r: 140 + Math.random() * 220,
+          spd: 12 + Math.random() * 22,
+          alpha: 0.05 + Math.random() * 0.07
+        });
+      }
+
+      const posterImageCache = new Map();
+      function getPosterImage(track) {
+        const key = track.artworkUrl || track.id;
+        if (posterImageCache.has(key)) return posterImageCache.get(key);
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.src = track.artworkUrl || generateMonoArtwork(track);
+        posterImageCache.set(key, img);
+        return img;
+      }
+
+      function spawnBuilding(x) {
+        const zone = ZONES[WORLD.zoneIndex];
+        let w = 150 + Math.random() * 170;
+        let h = 190 + Math.random() * 230;
+        if (zone.buildingStyle === 'monolith') {
+          w = 130 + Math.random() * 120;
+          h = 280 + Math.random() * 210;
+        } else if (zone.buildingStyle === 'industrial') {
+          w = 210 + Math.random() * 180;
+          h = 170 + Math.random() * 150;
+        } else if (zone.buildingStyle === 'arched') {
+          w = 190 + Math.random() * 140;
+          h = 210 + Math.random() * 160;
+        }
+
+        const windows = [];
+        const cols = Math.max(2, Math.floor((w - 30) / 36));
+        const rows = Math.max(2, Math.floor((h - 50) / 48));
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (Math.random() > 0.62) {
+              windows.push({
+                rx: 22 + c * ((w - 44) / Math.max(1, cols - 1 || 1)) - 6,
+                ry: 28 + r * 44,
+                lit: Math.random() > 0.55,
+                alpha: 0.08 + Math.random() * 0.22
+              });
+            }
+          }
+        }
+
+        WORLD.buildings.push({
+          x,
+          w,
+          h,
+          gap: 12 + Math.random() * 34,
+          style: zone.buildingStyle,
+          roofType: Math.floor(Math.random() * 3),
+          windows,
+          shade: Math.floor(14 + Math.random() * 16)
+        });
+        WORLD.nextBuildingX = x + w + (12 + Math.random() * 34);
+      }
+
+      function spawnPoster(x, customTrack = null) {
+        const track = customTrack || BUILTIN_TRACKS[WORLD.posterQueueIdx % BUILTIN_TRACKS.length];
+        if (!customTrack) WORLD.posterQueueIdx++;
+
+        getPosterImage(track);
+
+        const poster = {
+          id: `poster-${WORLD.posterCounter++}`,
+          x,
+          yOffset: 162 + (Math.random() * 16 - 8), // height from ground to center
+          w: 98,
+          h: 128,
+          tilt: (Math.random() - 0.5) * 0.06,
+          recoil: 0,
+          pulse: 0,
+          hit: false,
+          custom: Boolean(customTrack),
+          track
+        };
+        WORLD.posters.push(poster);
+        WORLD.nextPosterX = x + 460 + Math.random() * 170;
+        return poster;
+      }
+
+      function placeSearchedPosterAhead(track) {
+        WORLD.hasInteracted = true;
+        document.getElementById('startHint').classList.add('hidden');
+        // Place directly 260px ahead of the boy so he walks right up, jumps, hits, and plays it
+        const targetX = BOY.x + 255;
+        // Avoid overlapping an existing poster right on top of it
+        WORLD.posters = WORLD.posters.filter(p => Math.abs(p.x - targetX) > 130 || p.hit);
+        const poster = spawnPoster(targetX, track);
+        WORLD.nextPosterX = Math.max(WORLD.nextPosterX, targetX + 490);
+        // Ensure auto-jump grabs this requested poster
+        BOY.targetPoster = poster;
+        BOY.hasHitTarget = false;
+        showToast(`Placed "${track.title}" ahead — watch the boy hit it`);
+      }
+
+      // Seed initial world
+      while (WORLD.nextBuildingX < W + 900) spawnBuilding(WORLD.nextBuildingX);
+      while (WORLD.nextLampX < W + 900) {
+        WORLD.lamps.push({ x: WORLD.nextLampX, h: 215 + Math.random() * 35 });
+        WORLD.nextLampX += 310 + Math.random() * 110;
+      }
+      while (WORLD.nextPosterX < W + 1100) spawnPoster(WORLD.nextPosterX);
+
+      // ============================================================
+      // 6. JUMP & HAND-HIT INTERACTION LOGIC
+      // ============================================================
+      function triggerJumpForPoster(poster) {
+        if (BOY.state === 'jump') return;
+        BOY.targetPoster = poster || findNextUpcomingPoster(320);
+        BOY.hasHitTarget = false;
+        BOY.state = 'crouch';
+        BOY.stateTimer = 0.09;
+      }
+
+      function findNextUpcomingPoster(maxDist = 260) {
+        let best = null;
+        let bestDist = maxDist;
+        for (const p of WORLD.posters) {
+          const d = p.x - BOY.x;
+          if (!p.hit && d > 12 && d < bestDist) {
+            bestDist = d;
+            best = p;
+          }
+        }
+        return best;
+      }
+
+      function executePosterHit(poster) {
+        if (!poster || poster.hit) return;
+        poster.hit = true;
+        poster.recoil = 1.0;
+        poster.pulse = 1.0;
+        WORLD.activePosterId = poster.id;
+        WORLD.cameraShake = 7;
+        WORLD.cameraZoom = 1.022;
+        BOY.glowIntensity = 1.0;
+        BOY.hasHitTarget = true;
+
+        const impactX = poster.x;
+        const impactY = groundY - poster.yOffset;
+
+        // Expanding monochrome shockwave rings
+        for (let i = 0; i < 3; i++) {
+          WORLD.ripples.push({
+            x: impactX,
+            y: impactY,
+            r: 8 + i * 14,
+            maxR: 120 + i * 55,
+            alpha: 0.9 - i * 0.22,
+            lineWidth: 2.6 - i * 0.7
+          });
+        }
+
+        // Luminous dust & paper sparks burst
+        for (let i = 0; i < 28; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 60 + Math.random() * 210;
+          WORLD.particles.push({
+            x: impactX,
+            y: impactY,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 45,
+            r: 1.5 + Math.random() * 2.8,
+            life: 0.45 + Math.random() * 0.55,
+            maxLife: 1.0
+          });
+        }
+
+        // Play impact chime + song
+        AudioEngine.playHitChime();
+        AudioEngine.playTrack(poster.track);
+        addToHistory(poster.track);
+      }
+
+      // ============================================================
+      // 7. UPDATE & RENDER LOOP
+      // ============================================================
+      let lastTime = performance.now();
+
+      function update(dt) {
+        WORLD.time += dt;
+        // Smoothly interpolate AI mood animation parameters
+        const mLerp = Math.min(1, dt * 1.4);
+        currentMood.walkMult += (targetMood.walkMult - currentMood.walkMult) * mLerp;
+        currentMood.lean += (targetMood.lean - currentMood.lean) * mLerp;
+        currentMood.scarfAmp += (targetMood.scarfAmp - currentMood.scarfAmp) * mLerp;
+        currentMood.rainBoost += (targetMood.rainBoost - currentMood.rainBoost) * mLerp;
+        currentMood.aura += (targetMood.aura - currentMood.aura) * mLerp;
+
+        const moodPace = savedState.moodEngineEnabled ? currentMood.walkMult : 1.0;
+        const baseSpeed = 104 * WORLD.speedMult * moodPace;
+
+        // Continuous left-to-right movement (NEVER stops walking permanently)
+        BOY.x += baseSpeed * dt;
+
+        // Smooth camera tracking with slight look-ahead
+        const anchorX = Math.min(W * 0.27, 290);
+        WORLD.cameraX = BOY.x - anchorX;
+
+        // Zone progression every ~2400px
+        if (BOY.x - WORLD.lastZoneChangeX > 2400) {
+          WORLD.lastZoneChangeX = BOY.x;
+          WORLD.zoneIndex = (WORLD.zoneIndex + 1) % ZONES.length;
+          announceZone(ZONES[WORLD.zoneIndex]);
+        }
+
+        // Procedural infinite spawning
+        while (WORLD.nextBuildingX < WORLD.cameraX + W + 650) spawnBuilding(WORLD.nextBuildingX);
+        while (WORLD.nextLampX < WORLD.cameraX + W + 650) {
+          WORLD.lamps.push({ x: WORLD.nextLampX, h: 215 + Math.random() * 35 });
+          WORLD.nextLampX += 310 + Math.random() * 110;
+        }
+        while (WORLD.nextPosterX < WORLD.cameraX + W + 750) spawnPoster(WORLD.nextPosterX);
+
+        // Cleanup far behind camera
+        WORLD.buildings = WORLD.buildings.filter(b => b.x + b.w > WORLD.cameraX - 400);
+        WORLD.lamps = WORLD.lamps.filter(l => l.x > WORLD.cameraX - 250);
+        WORLD.posters = WORLD.posters.filter(p => p.x + p.w > WORLD.cameraX - 350);
+
+        // Auto-detect upcoming poster & trigger natural jump
+        if (WORLD.autoJump && BOY.state === 'walk') {
+          const nextP = findNextUpcomingPoster(125);
+          if (nextP && (nextP.x - BOY.x) < 112 && (nextP.x - BOY.x) > 58) {
+            triggerJumpForPoster(nextP);
+          }
+        }
+
+        // Boy state machine
+        if (BOY.state === 'walk') {
+          BOY.walkPhase += dt * 7.2 * WORLD.speedMult * moodPace;
+          BOY.armExtend += (0 - BOY.armExtend) * Math.min(1, dt * 10);
+          const sign = Math.sin(BOY.walkPhase) >= 0 ? 1 : -1;
+          if (sign !== BOY.lastFootSign) {
+            BOY.lastFootSign = sign;
+            if (WORLD.hasInteracted) AudioEngine.playFootstep();
+          }
+        } else if (BOY.state === 'crouch') {
+          BOY.stateTimer -= dt;
+          if (BOY.stateTimer <= 0) {
+            BOY.state = 'jump';
+            BOY.vy = -510;
+          }
+        } else if (BOY.state === 'jump') {
+          BOY.vy += 1260 * dt;
+          BOY.yOffset += BOY.vy * dt;
+
+          // Extend right arm forward as he reaches upward toward the poster
+          if (BOY.targetPoster && !BOY.hasHitTarget) {
+            const dist = BOY.targetPoster.x - BOY.x;
+            BOY.armExtend += (1 - BOY.armExtend) * Math.min(1, dt * 14);
+            // Physical hand-to-poster collision window
+            if (dist < 46 && dist > -22 && BOY.yOffset < -52) {
+              executePosterHit(BOY.targetPoster);
+            }
+          } else {
+            BOY.armExtend += (0.18 - BOY.armExtend) * Math.min(1, dt * 6);
+          }
+
+          if (BOY.yOffset >= 0) {
+            BOY.yOffset = 0;
+            BOY.vy = 0;
+            BOY.state = 'land';
+            BOY.stateTimer = 0.08;
+            if (WORLD.hasInteracted) AudioEngine.playFootstep();
+          }
+        } else if (BOY.state === 'land') {
+          BOY.stateTimer -= dt;
+          BOY.armExtend += (0 - BOY.armExtend) * Math.min(1, dt * 12);
+          if (BOY.stateTimer <= 0) {
+            BOY.state = 'walk';
+            BOY.targetPoster = null;
+          }
+        }
+
+        // Scarf trailing physics
+        const neckX = BOY.x;
+        const neckY = groundY + BOY.yOffset - 56;
+        BOY.scarfPoints[0].x = neckX;
+        BOY.scarfPoints[0].y = neckY;
+        for (let i = 1; i < BOY.scarfPoints.length; i++) {
+          const prev = BOY.scarfPoints[i - 1];
+          const cur = BOY.scarfPoints[i];
+          const targetX = prev.x - 7.5;
+          const targetY = prev.y + 1.4 + Math.sin(WORLD.time * 7 + i * 0.9) * currentMood.scarfAmp;
+          cur.x += (targetX - cur.x) * Math.min(1, dt * 18);
+          cur.y += (targetY - cur.y) * Math.min(1, dt * 14);
+        }
+
+        // Effects decay
+        BOY.glowIntensity = Math.max(0, BOY.glowIntensity - dt * 1.8);
+        WORLD.cameraShake = Math.max(0, WORLD.cameraShake - dt * 24);
+        WORLD.cameraZoom += (1 - WORLD.cameraZoom) * Math.min(1, dt * 6);
+
+        WORLD.posters.forEach(p => {
+          p.recoil = Math.max(0, p.recoil - dt * 3.5);
+          p.pulse = Math.max(0, p.pulse - dt * 1.1);
+        });
+
+        WORLD.ripples.forEach(r => {
+          r.r += (r.maxR - r.r) * Math.min(1, dt * 5.2);
+          r.alpha -= dt * 1.05;
+        });
+        WORLD.ripples = WORLD.ripples.filter(r => r.alpha > 0.01);
+
+        WORLD.particles.forEach(pt => {
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 260 * dt;
+          pt.life -= dt;
+        });
+        WORLD.particles = WORLD.particles.filter(pt => pt.life > 0);
+
+        // Fog & rain drift
+        const zone = ZONES[WORLD.zoneIndex];
+        WORLD.fogPuffs.forEach(f => {
+          f.x -= (f.spd + baseSpeed * 0.16) * dt;
+          if (f.x + f.r < -100) f.x = W + f.r + 120;
+        });
+
+        WORLD.rain.forEach(r => {
+          r.x -= Math.sin(zone.rainAngle) * r.spd * dt + baseSpeed * 0.2 * dt;
+          r.y += Math.cos(zone.rainAngle) * r.spd * dt;
+          if (r.y > groundY + 12 || r.x < -40) {
+            r.x = Math.random() * (W + 260);
+            r.y = -30 - Math.random() * 140;
+          }
+        });
+
+        // Update progress bar smoothly
+        if (AudioEngine.currentTrack) {
+          const prog = AudioEngine.getProgress();
+          const slider = document.getElementById('seekSlider');
+          if (document.activeElement !== slider) {
+            slider.max = prog.total || 30;
+            slider.value = prog.current || 0;
+          }
+          document.getElementById('timeCurrent').textContent = fmtTime(prog.current);
+          document.getElementById('timeTotal').textContent = fmtTime(prog.total);
+        }
+      }
+
+      function draw() {
+        const zone = ZONES[WORLD.zoneIndex];
+        ctx.save();
+
+        // Subtle camera impact shake & zoom
+        const shakeX = WORLD.cameraShake > 0 ? (Math.random() - 0.5) * WORLD.cameraShake : 0;
+        const shakeY = WORLD.cameraShake > 0 ? (Math.random() - 0.5) * WORLD.cameraShake : 0;
+        ctx.translate(W / 2 + shakeX, H / 2 + shakeY);
+        ctx.scale(WORLD.cameraZoom, WORLD.cameraZoom);
+        ctx.translate(-W / 2, -H / 2);
+
+        // 1. Atmospheric Monochrome Sky
+        const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+        sky.addColorStop(0, zone.fogTop);
+        sky.addColorStop(0.58, zone.fogMid);
+        sky.addColorStop(1, '#505561');
+        ctx.fillStyle = sky;
+        ctx.fillRect(-30, -30, W + 60, H + 60);
+
+        // Soft distant moon/mist halo
+        const moonX = W * 0.72;
+        const moonY = H * 0.24;
+        const moonGrad = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 210);
+        moonGrad.addColorStop(0, 'rgba(255,255,255,0.22)');
+        moonGrad.addColorStop(0.35, 'rgba(220,225,235,0.08)');
+        moonGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = moonGrad;
+        ctx.fillRect(0, 0, W, groundY);
+
+        // 2. Parallax Distant Skyline
+        ctx.fillStyle = 'rgba(20, 22, 28, 0.52)';
+        const farOffset = -(WORLD.cameraX * 0.14) % 240;
+        for (let x = farOffset - 240; x < W + 240; x += 120) {
+          const idx = Math.abs(Math.floor((x - farOffset + WORLD.cameraX * 0.14) / 120));
+          const bh = 120 + ((idx * 73) % 190);
+          ctx.fillRect(x, groundY - bh, 96, bh);
+          if (idx % 3 === 0) {
+            ctx.fillRect(x + 44, groundY - bh - 34, 3, 34);
+          }
+        }
+
+        // 3. Drifting Volumetric Fog Layers
+        WORLD.fogPuffs.forEach(f => {
+          const fy = f.y * groundY;
+          const fg = ctx.createRadialGradient(f.x, fy, 10, f.x, fy, f.r);
+          fg.addColorStop(0, `rgba(218, 224, 235, ${f.alpha})`);
+          fg.addColorStop(1, 'rgba(218, 224, 235, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(f.x, fy, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 4. Midground Buildings & Walls (where posters live)
+        WORLD.buildings.forEach(b => {
+          const sx = b.x - WORLD.cameraX;
+          if (sx + b.w < -40 || sx > W + 40) return;
+
+          ctx.fillStyle = `rgb(${b.shade}, ${b.shade + 1}, ${b.shade + 4})`;
+          ctx.fillRect(sx, groundY - b.h, b.w, b.h);
+
+          // Roof details
+          ctx.fillStyle = `rgb(${b.shade - 3}, ${b.shade - 2}, ${b.shade})`;
+          if (b.roofType === 1) {
+            ctx.fillRect(sx + 10, groundY - b.h - 14, b.w - 20, 14);
+          } else if (b.roofType === 2) {
+            ctx.fillRect(sx + b.w * 0.25, groundY - b.h - 26, 4, 26);
+            ctx.fillRect(sx + b.w * 0.25 - 12, groundY - b.h - 18, 28, 2);
+          }
+
+          // Subtle top rim highlight from fog light
+          ctx.fillStyle = 'rgba(255,255,255,0.06)';
+          ctx.fillRect(sx, groundY - b.h, b.w, 2);
+
+          // Windows
+          b.windows.forEach(win => {
+            ctx.fillStyle = win.lit
+              ? `rgba(235, 240, 250, ${win.alpha})`
+              : 'rgba(6, 7, 10, 0.55)';
+            ctx.fillRect(sx + win.rx, groundY - b.h + win.ry, 12, 18);
+          });
+        });
+
+        // 5. Minimalist Streetlights with Volumetric Fog Cones
+        WORLD.lamps.forEach(l => {
+          const lx = l.x - WORLD.cameraX;
+          if (lx < -180 || lx > W + 180) return;
+
+          // Light cone
+          const cone = ctx.createRadialGradient(lx, groundY - l.h, 4, lx, groundY - l.h * 0.15, l.h * 0.95);
+          cone.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+          cone.addColorStop(0.4, 'rgba(220, 228, 240, 0.08)');
+          cone.addColorStop(1, 'rgba(220, 228, 240, 0)');
+          ctx.fillStyle = cone;
+          ctx.beginPath();
+          ctx.moveTo(lx - 10, groundY - l.h);
+          ctx.lineTo(lx - 125, groundY);
+          ctx.lineTo(lx + 125, groundY);
+          ctx.lineTo(lx + 10, groundY - l.h);
+          ctx.closePath();
+          ctx.fill();
+
+          // Pole
+          ctx.fillStyle = '#090a0d';
+          ctx.fillRect(lx - 2, groundY - l.h, 4, l.h);
+          ctx.fillRect(lx - 14, groundY - l.h, 28, 4);
+
+          // Glowing bulb
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(lx, groundY - l.h + 4, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 6. Interactive Physical Music Posters
+        WORLD.posters.forEach(p => drawPoster(p));
+
+        // 7. Ground / Wet Reflective Pavement
+        ctx.fillStyle = '#07080b';
+        ctx.fillRect(-30, groundY, W + 60, H - groundY + 60);
+
+        // Ground rim line & wet puddles
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(-30, groundY, W + 60, 1.5);
+
+        WORLD.lamps.forEach(l => {
+          const lx = l.x - WORLD.cameraX;
+          if (lx < -160 || lx > W + 160) return;
+          const rg = ctx.createRadialGradient(lx, groundY + 2, 4, lx, groundY + 6, 85);
+          rg.addColorStop(0, 'rgba(255,255,255,0.14)');
+          rg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = rg;
+          ctx.fillRect(lx - 90, groundY, 180, 38);
+        });
+
+        // 8. Shockwave Ripples & Particles
+        WORLD.ripples.forEach(r => {
+          const rx = r.x - WORLD.cameraX;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0, r.alpha)})`;
+          ctx.lineWidth = r.lineWidth;
+          ctx.beginPath();
+          ctx.arc(rx, r.y, r.r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        WORLD.particles.forEach(pt => {
+          const px = pt.x - WORLD.cameraX;
+          const a = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = `rgba(245, 248, 255, ${a})`;
+          ctx.beginPath();
+          ctx.arc(px, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 9. The Small Black Silhouette Boy
+        drawBoy();
+
+        // 10. Foreground Rain Streaks
+        if (AudioEngine.rainEnabled) {
+          ctx.strokeStyle = 'rgba(230, 236, 248, 0.2)';
+          ctx.lineWidth = 1;
+          WORLD.rain.forEach(r => {
+            ctx.globalAlpha = Math.min(0.55, r.alpha * zone.rainDensity * currentMood.rainBoost);
+            ctx.beginPath();
+            ctx.moveTo(r.x, r.y);
+            ctx.lineTo(r.x - Math.sin(zone.rainAngle) * r.len, r.y + Math.cos(zone.rainAngle) * r.len);
+            ctx.stroke();
+          });
+          ctx.globalAlpha = 1;
+        }
+
+        // Subtle atmospheric lower mist rising from street
+        const streetMist = ctx.createLinearGradient(0, groundY - 75, 0, groundY + 12);
+        streetMist.addColorStop(0, 'rgba(200, 208, 222, 0)');
+        streetMist.addColorStop(1, 'rgba(200, 208, 222, 0.08)');
+        ctx.fillStyle = streetMist;
+        ctx.fillRect(0, groundY - 75, W, 87);
+
+        ctx.restore();
+      }
+
+      function drawPoster(p) {
+        const sx = p.x - WORLD.cameraX;
+        if (sx < -p.w - 60 || sx > W + p.w + 60) return;
+
+        const cy = groundY - p.yOffset;
+        const isActive = WORLD.activePosterId === p.id;
+        const isApproaching = !p.hit && (p.x - BOY.x) > 0 && (p.x - BOY.x) < 280;
+        const scaleBounce = 1 + p.recoil * 0.11;
+        const tilt = p.tilt + Math.sin(p.recoil * Math.PI * 2) * 0.09 * p.recoil;
+
+        ctx.save();
+        ctx.translate(sx, cy);
+        ctx.rotate(tilt);
+        ctx.scale(scaleBounce, scaleBounce);
+
+        // Soft backlight halo behind poster
+        if (isActive || isApproaching || p.custom) {
+          const glowAlpha = isActive ? 0.42 : (p.custom ? 0.34 : 0.2);
+          ctx.shadowColor = `rgba(255, 255, 255, ${glowAlpha + p.pulse * 0.4})`;
+          ctx.shadowBlur = isActive ? 34 : 20;
+        }
+
+        // Poster paper backing
+        ctx.fillStyle = '#141519';
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.shadowBlur = 0;
+
+        // Subtle white wheat-paste tape corners
+        ctx.fillStyle = 'rgba(235, 238, 245, 0.55)';
+        ctx.fillRect(-p.w / 2 - 4, -p.h / 2 - 3, 18, 5);
+        ctx.fillRect(p.w / 2 - 14, -p.h / 2 - 3, 18, 5);
+
+        // Album Artwork inside poster
+        const artSize = p.w - 14;
+        const artX = -artSize / 2;
+        const artY = -p.h / 2 + 8;
+        ctx.fillStyle = '#090a0d';
+        ctx.fillRect(artX, artY, artSize, artSize * 0.8);
+
+        const img = getPosterImage(p.track);
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.save();
+          ctx.filter = 'grayscale(100%) contrast(1.18)';
+          ctx.drawImage(img, artX, artY, artSize, artSize * 0.8);
+          ctx.restore();
+        }
+
+        // Category mini badge
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(artX, artY, artSize, 14);
+        ctx.fillStyle = '#e5e7eb';
+        ctx.font = '600 7.5px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText((p.track.category || 'MUSIC').toUpperCase().slice(0, 16), 0, artY + 10);
+
+        // Song Title & Artist on poster
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '600 9.5px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(truncText(p.track.title, 15), -p.w / 2 + 7, artY + artSize * 0.8 + 14);
+
+        ctx.fillStyle = 'rgba(215, 220, 230, 0.72)';
+        ctx.font = '400 8px Inter, sans-serif';
+        ctx.fillText(truncText(p.track.artist, 17), -p.w / 2 + 7, artY + artSize * 0.8 + 25);
+
+        ctx.fillStyle = 'rgba(180, 188, 200, 0.55)';
+        ctx.font = '400 7px Inter, sans-serif';
+        ctx.fillText(truncText(p.track.album || '', 19), -p.w / 2 + 7, artY + artSize * 0.8 + 35);
+
+        // Border highlight
+        ctx.strokeStyle = isActive
+          ? 'rgba(255,255,255,0.92)'
+          : (p.custom ? 'rgba(255,255,255,0.68)' : (isApproaching ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.2)'));
+        ctx.lineWidth = isActive ? 2 : 1;
+        ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+
+        // Active playing equalizer badge floating above poster
+        if (isActive && AudioEngine.isPlaying) {
+          for (let i = 0; i < 4; i++) {
+            const h = 4 + Math.abs(Math.sin(WORLD.time * 8 + i * 1.4)) * 12;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-10 + i * 6, -p.h / 2 - 10 - h, 3, h);
+          }
+        }
+
+        // Favourite dot on poster
+        if (isFav(p.track.id)) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(p.w / 2 - 9, -p.h / 2 + 15, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawBoy() {
+        const sx = BOY.x - WORLD.cameraX;
+        const baseY = groundY + BOY.yOffset;
+        const isCrouch = BOY.state === 'crouch' || BOY.state === 'land';
+        const bob = BOY.state === 'walk' ? Math.abs(Math.sin(BOY.walkPhase)) * 4.5 : 0;
+        const crouchDrop = isCrouch ? 8 : 0;
+        const lean = BOY.state === 'jump' ? Math.max(0.22, currentMood.lean + 0.08) : currentMood.lean;
+
+        // Ground shadow scales smaller when jumping
+        const shadowScale = Math.max(0.32, 1 + BOY.yOffset / 180);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(sx, groundY + 3, 18 * shadowScale, 4.5 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle rim aura driven by impact + AI mood pulse while music plays
+        const moodAura = AudioEngine.isPlaying && savedState.moodEngineEnabled
+          ? currentMood.aura * (0.45 + 0.25 * Math.sin(WORLD.time * 3.8))
+          : 0;
+        const totalGlow = Math.min(0.65, BOY.glowIntensity * 0.28 + moodAura);
+        if (totalGlow > 0.015) {
+          const ag = ctx.createRadialGradient(sx, baseY - 40, 4, sx, baseY - 40, 62);
+          ag.addColorStop(0, `rgba(255,255,255,${totalGlow})`);
+          ag.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = ag;
+          ctx.beginPath();
+          ctx.arc(sx, baseY - 40, 62, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Flowing silhouette scarf
+        ctx.strokeStyle = '#050507';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        BOY.scarfPoints.forEach((pt, idx) => {
+          const px = pt.x - WORLD.cameraX;
+          if (idx === 0) ctx.moveTo(px, pt.y + crouchDrop);
+          else ctx.lineTo(px, pt.y + crouchDrop);
+        });
+        ctx.stroke();
+
+        // Draw articulated silhouette
+        const hipX = sx;
+        const hipY = baseY - 30 - bob + crouchDrop;
+        const shoulderX = hipX + Math.sin(lean) * 26;
+        const shoulderY = hipY - Math.cos(lean) * 26;
+        const headX = shoulderX + 2;
+        const headY = shoulderY - 12;
+
+        // Gait angles
+        const legSwing = BOY.state === 'walk' ? Math.sin(BOY.walkPhase) * 0.58 : (BOY.state === 'jump' ? 0.45 : 0.15);
+        const legOpp = -legSwing;
+
+        const drawLimb = (ox, oy, len1, a1, len2, a2, thickness) => {
+          const jx = ox + Math.sin(a1) * len1;
+          const jy = oy + Math.cos(a1) * len1;
+          const ex = jx + Math.sin(a2) * len2;
+          const ey = jy + Math.cos(a2) * len2;
+          ctx.strokeStyle = '#040406';
+          ctx.lineWidth = thickness;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(jx, jy);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          return { ex, ey };
+        };
+
+        // Back leg
+        drawLimb(hipX, hipY, 16, legOpp, 15, legOpp - (BOY.state === 'walk' ? Math.max(0, -legOpp) * 0.8 : 0.35), 5.5);
+
+        // Back arm
+        drawLimb(shoulderX, shoulderY, 13, legSwing * 0.7 - 0.1, 12, legSwing * 0.7 + 0.25, 4.2);
+
+        // Torso (slim moody coat silhouette)
+        ctx.fillStyle = '#040406';
+        ctx.beginPath();
+        ctx.moveTo(shoulderX - 6, shoulderY);
+        ctx.lineTo(shoulderX + 6, shoulderY);
+        ctx.lineTo(hipX + 8.5, hipY + 4);
+        ctx.lineTo(hipX - 9, hipY + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Front leg
+        drawLimb(hipX, hipY, 16, legSwing, 15, legSwing - (BOY.state === 'walk' ? Math.max(0, -legSwing) * 0.8 : 0.4), 5.8);
+
+        // Front / Reaching Arm (extends forward to HIT poster!)
+        if (BOY.armExtend > 0.05) {
+          const targetAngle1 = Math.PI * 0.62; // forward & upward reach
+          const targetAngle2 = Math.PI * 0.56;
+          const baseA1 = legOpp * 0.7 + 0.08;
+          const a1 = baseA1 + (targetAngle1 - baseA1) * BOY.armExtend;
+          const a2 = (baseA1 + 0.2) + (targetAngle2 - (baseA1 + 0.2)) * BOY.armExtend;
+          const hand = drawLimb(shoulderX + 2, shoulderY + 1, 15, a1, 15, a2, 4.5);
+          // Hand dot highlight when hitting
+          ctx.fillStyle = BOY.armExtend > 0.5 ? '#e5e7eb' : '#040406';
+          ctx.beginPath();
+          ctx.arc(hand.ex, hand.ey, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          drawLimb(shoulderX + 1, shoulderY + 1, 13, legOpp * 0.7, 12, legOpp * 0.7 + 0.28, 4.5);
+        }
+
+        // Head with subtle backlit rim edge
+        ctx.fillStyle = '#040406';
+        ctx.beginPath();
+        ctx.arc(headX, headY, 9.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle expressive white eyes (tiny minimalist glint)
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.beginPath();
+        ctx.arc(headX + 4.2, headY - 0.8, 1.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Soft rim stroke on front of silhouette
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(headX, headY, 9.8, -0.7, 0.9);
+        ctx.stroke();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      // ============================================================
+      // 8. UI HELPERS, SEARCH & LIBRARY
+      // ============================================================
+      function truncText(str, max) {
+        if (!str) return '';
+        return str.length > max ? str.slice(0, max - 1) + '…' : str;
+      }
+
+      function fmtTime(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toastText').textContent = msg;
+        el.classList.remove('hidden');
+        el.classList.remove('toast-enter');
+        void el.offsetWidth;
+        el.classList.add('toast-enter');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+
+      function announceZone(zone) {
+        document.getElementById('zoneName').textContent = zone.name;
+        document.getElementById('zoneBannerTitle').textContent = zone.name;
+        const banner = document.getElementById('zoneBanner');
+        banner.style.opacity = '1';
+        setTimeout(() => { banner.style.opacity = '0'; }, 2800);
+      }
+
+      function updatePlayerUI() {
+        const track = AudioEngine.currentTrack;
+        document.getElementById('favCountBadge').textContent = savedState.favourites.length;
+
+        if (!track) return;
+        document.getElementById('playerTitle').textContent = track.title;
+        document.getElementById('playerArtist').textContent = track.artist;
+        document.getElementById('playerCategory').textContent = track.category || 'Music';
+        document.getElementById('playerArt').src = track.artworkUrl || generateMonoArtwork(track);
+
+        const playIcon = document.getElementById('playIcon');
+        const pauseIcon = document.getElementById('pauseIcon');
+        const eq = document.getElementById('eqIndicator');
+        if (AudioEngine.isPlaying) {
+          playIcon.classList.add('hidden');
+          pauseIcon.classList.remove('hidden');
+          eq.classList.remove('eq-paused');
+        } else {
+          playIcon.classList.remove('hidden');
+          pauseIcon.classList.add('hidden');
+          eq.classList.add('eq-paused');
+        }
+
+        const favIcon = document.getElementById('favIcon');
+        const favBtn = document.getElementById('favBtn');
+        if (isFav(track.id)) {
+          favIcon.setAttribute('fill', 'currentColor');
+          favBtn.classList.add('text-white');
+          favBtn.classList.remove('text-neutral-400');
+        } else {
+          favIcon.setAttribute('fill', 'none');
+          favBtn.classList.remove('text-white');
+          favBtn.classList.add('text-neutral-400');
+        }
+      }
+
+      function playNextTrack() {
+        const curId = AudioEngine.currentTrack?.id;
+        const idx = BUILTIN_TRACKS.findIndex(t => t.id === curId);
+        const next = BUILTIN_TRACKS[(idx + 1 + BUILTIN_TRACKS.length) % BUILTIN_TRACKS.length];
+        placeSearchedPosterAhead(next);
+      }
+
+      function playPrevTrack() {
+        const curId = AudioEngine.currentTrack?.id;
+        const idx = BUILTIN_TRACKS.findIndex(t => t.id === curId);
+        const prev = BUILTIN_TRACKS[(idx - 1 + BUILTIN_TRACKS.length) % BUILTIN_TRACKS.length];
+        placeSearchedPosterAhead(prev);
+      }
+
+      function recordSearchHistory(term) {
+        const clean = (term || '').trim();
+        if (!clean || clean.length < 2) return;
+        savedState.searchHistory = [clean, ...savedState.searchHistory.filter(x => x.toLowerCase() !== clean.toLowerCase())].slice(0, 12);
+        persistState();
+        renderSearchHistory();
+      }
+
+      function renderSearchHistory() {
+        const sec = document.getElementById('searchHistorySection');
+        const box = document.getElementById('searchHistoryChips');
+        if (!sec || !box) return;
+        if (savedState.searchHistory.length === 0) {
+          sec.classList.add('hidden');
+          box.innerHTML = '';
+          return;
+        }
+        sec.classList.remove('hidden');
+        box.innerHTML = '';
+        savedState.searchHistory.forEach(term => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'text-[11px] px-2.5 py-1 rounded-full border border-white/15 bg-white/[0.04] text-neutral-300 hover:bg-white/15 hover:text-white transition';
+          btn.textContent = term;
+          btn.addEventListener('click', () => {
+            document.getElementById('searchInput').value = term;
+            updateClearSearchBtn();
+            runSearch(term, true);
+          });
+          box.appendChild(btn);
+        });
+      }
+
+      function renderSearchExternalLinks() {
+        const box = document.getElementById('searchExternalLinks');
+        if (!box) return;
+        box.innerHTML = '';
+        savedState.externalSources.forEach(src => {
+          if (!isSafeExternalUrl(src.url)) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2.5 py-1 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/15 text-neutral-200 transition';
+          btn.textContent = `View ${src.name}`;
+          btn.addEventListener('click', () => openEmbeddedWebView(src.url, src.name));
+          box.appendChild(btn);
+        });
+      }
+
+      function openEmbeddedWebView(url, label = 'External Source') {
+        if (!isSafeExternalUrl(url)) {
+          showToast('Invalid URL — use http:// or https://');
+          return;
+        }
+        document.getElementById('searchBody').classList.add('hidden');
+        const panel = document.getElementById('embeddedWebViewPanel');
+        panel.classList.remove('hidden');
+        panel.classList.add('flex');
+        document.getElementById('closeWebViewBtn').classList.remove('hidden');
+        document.getElementById('embeddedWebViewUrl').textContent = `${label} · ${url}`;
+        document.getElementById('embeddedWebViewExternal').href = url;
+        document.getElementById('embeddedWebViewFrame').src = url;
+        document.getElementById('searchStatus').textContent = `Viewing external source: ${label}`;
+      }
+
+      function closeEmbeddedWebView() {
+        const panel = document.getElementById('embeddedWebViewPanel');
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+        document.getElementById('embeddedWebViewFrame').src = 'about:blank';
+        document.getElementById('closeWebViewBtn').classList.add('hidden');
+        document.getElementById('searchBody').classList.remove('hidden');
+      }
+
+      function updateClearSearchBtn() {
+        const val = document.getElementById('searchInput').value;
+        document.getElementById('clearSearchInputBtn').classList.toggle('hidden', !val);
+      }
+
+      function buildSearchResultRow(track, compact = false) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = compact
+          ? 'w-full text-left flex items-center gap-2.5 p-2 rounded-xl hover:bg-white/10 transition border border-white/5 hover:border-white/15'
+          : 'w-full text-left flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/10 transition border border-transparent hover:border-white/10';
+        const art = track.artworkUrl || generateMonoArtwork(track);
+        const badgeLabel = track.source === 'stream' ? 'ONLINE' : (track.source === 'local' ? 'LOCAL' : (track.source === 'url' ? 'URL' : 'SYNTH'));
+        row.innerHTML = `
+          <img src="${art}" alt="" class="${compact ? 'w-9 h-9' : 'w-11 h-11'} rounded-lg object-cover grayscale border border-white/10 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div class="${compact ? 'text-xs' : 'text-xs sm:text-sm'} font-medium text-white truncate">${track.title}</div>
+            <div class="text-[10px] sm:text-[11px] text-neutral-400 truncate">${track.artist} • ${track.album || 'Single'}</div>
+          </div>
+          <div class="shrink-0 flex items-center gap-2">
+            <span class="text-[9px] tracking-wider uppercase px-2 py-0.5 rounded-full bg-white/10 text-neutral-300">${badgeLabel}</span>
+            ${compact ? '' : '<span class="text-[10px] text-white/80">Spawn →</span>'}
+          </div>
+        `;
+        row.addEventListener('click', () => {
+          closeEmbeddedWebView();
+          closeSearch();
+          placeSearchedPosterAhead(track);
+        });
+        return row;
+      }
+
+      // Unified In-App Search across modular adapters + direct music URL detection + Related Songs
+      async function runSearch(query, saveTerm = false) {
+        closeEmbeddedWebView();
+        const q = (query || '').trim();
+        const container = document.getElementById('searchResults');
+        const heading = document.getElementById('searchResultsHeading');
+        const statusEl = document.getElementById('searchStatus');
+        const relatedSec = document.getElementById('searchRelatedSection');
+        const relatedBox = document.getElementById('searchRelatedResults');
+
+        renderSearchHistory();
+        renderSearchExternalLinks();
+
+        if (saveTerm && q.length >= 2) recordSearchHistory(q);
+
+        // Handle direct URL entry cleanly
+        if (isSafeExternalUrl(q)) {
+          const isDirectAudio = /\.(mp3|wav|m4a|ogg|flac|aac)(\?.*)?$/i.test(q);
+          container.innerHTML = '';
+          relatedSec.classList.add('hidden');
+          if (isDirectAudio) {
+            heading.textContent = 'Direct Audio URL';
+            statusEl.textContent = 'Direct audio stream URL detected — click to spawn its poster';
+            const filename = decodeURIComponent(q.split('/').pop().split('?')[0] || 'Audio Stream');
+            const urlTrack = {
+              id: `url-${Date.now()}`,
+              title: filename.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '),
+              singer: 'External Stream',
+              artist: 'Direct Audio URL',
+              album: new URL(q).hostname,
+              category: 'URL Stream',
+              previewUrl: q,
+              duration: 180,
+              source: 'url',
+              seed: Math.floor(Math.random() * 999)
+            };
+            container.appendChild(buildSearchResultRow(urlTrack, false));
+          } else {
+            heading.textContent = 'External Music Link';
+            statusEl.textContent = 'External web link entered (not treated as a search API)';
+            const card = document.createElement('div');
+            card.className = 'rounded-xl border border-white/15 bg-white/[0.04] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+            card.innerHTML = `
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-white">Open link in Water Music source viewer</div>
+                <div class="text-[11px] text-neutral-400 truncate mt-0.5">${q}</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" class="open-embed-btn px-3 py-1.5 rounded-full bg-white text-black text-[11px] font-medium hover:bg-neutral-200">In-App View</button>
+                <a href="${q}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full border border-white/20 text-neutral-200 text-[11px] hover:bg-white/10">Open External</a>
+              </div>
+            `;
+            card.querySelector('.open-embed-btn').addEventListener('click', () => openEmbeddedWebView(q, 'External Link'));
+            container.appendChild(card);
+          }
+          return;
+        }
+
+        heading.textContent = q ? `Results for "${q}"` : 'Featured Atmospheric Tracks';
+        if (q.length >= 2) {
+          statusEl.textContent = `Searching enabled music sources for "${q}"…`;
+        } else {
+          statusEl.textContent = 'Search inside Water Music · Built-in Synth, Online Previews & Local Files';
+        }
+
+        const combined = await MusicSourceRegistry.searchAll(q);
+        const onlineCount = combined.filter(t => t.source === 'stream').length;
+        const localCount = combined.filter(t => t.source === 'local').length;
+        const synthCount = combined.filter(t => t.source === 'synth').length;
+
+        statusEl.textContent = `${onlineCount} online · ${localCount} local · ${synthCount} atmospheric`;
+        container.innerHTML = '';
+
+        if (combined.length === 0) {
+          container.innerHTML = `<div class="text-center py-8 text-xs text-neutral-400">No matches found for "${q}". Try another song, singer, album, or trending category.</div>`;
+          relatedSec.classList.add('hidden');
+          return;
+        }
+
+        combined.forEach(track => container.appendChild(buildSearchResultRow(track, false)));
+
+        // Populate Related Songs & Similar Artists below results
+        const seedTrack = combined[0] || AudioEngine.currentTrack || BUILTIN_TRACKS[0];
+        const related = getRelatedTracks(seedTrack, 6).filter(r => !combined.slice(0, 3).some(c => c.id === r.id));
+        if (related.length > 0) {
+          relatedSec.classList.remove('hidden');
+          relatedBox.innerHTML = '';
+          related.forEach(rt => relatedBox.appendChild(buildSearchResultRow(rt, true)));
+        } else {
+          relatedSec.classList.add('hidden');
+        }
+      }
+
+      // Library Drawer rendering
+      let currentLibTab = 'favs';
+      function renderLibrary() {
+        const container = document.getElementById('libraryContent');
+        const creator = document.getElementById('playlistCreator');
+        creator.classList.toggle('hidden', currentLibTab !== 'playlists');
+        container.innerHTML = '';
+
+        if (currentLibTab === 'favs') {
+          if (savedState.favourites.length === 0) {
+            container.innerHTML = `<div class="text-center py-12 text-xs text-neutral-400">No favourite songs yet.<br/>Tap the heart icon while walking to save a track.</div>`;
+            return;
+          }
+          savedState.favourites.forEach(track => {
+            container.appendChild(createLibRow(track, true));
+          });
+        } else if (currentLibTab === 'history') {
+          if (savedState.history.length === 0) {
+            container.innerHTML = `<div class="text-center py-12 text-xs text-neutral-400">Your walk log is empty.<br/>Hit posters along the street to build your journey.</div>`;
+            return;
+          }
+          savedState.history.forEach(track => {
+            container.appendChild(createLibRow(track, false));
+          });
+        } else if (currentLibTab === 'related') {
+          const base = AudioEngine.currentTrack || BUILTIN_TRACKS[0];
+          const related = getRelatedTracks(base, 12);
+          const intro = document.createElement('div');
+          intro.className = 'text-[11px] text-neutral-400 pb-2 border-b border-white/10 mb-2';
+          intro.textContent = `Related to "${base.title}" by ${base.artist} (${base.category || 'Music'})`;
+          container.appendChild(intro);
+          related.forEach(track => container.appendChild(createLibRow(track, false)));
+        } else if (currentLibTab === 'local') {
+          const topBar = document.createElement('div');
+          topBar.className = 'flex items-center justify-between pb-2 border-b border-white/10 mb-2';
+          topBar.innerHTML = `<span class="text-[11px] text-neutral-400">${localTracks.length} imported file(s)</span><button type="button" class="quick-import-btn text-[10px] px-2.5 py-1 rounded-full bg-white text-black font-medium hover:bg-neutral-200">+ Import Audio</button>`;
+          topBar.querySelector('.quick-import-btn').addEventListener('click', () => {
+            document.getElementById('localFileInput').click();
+          });
+          container.appendChild(topBar);
+          if (localTracks.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'text-center py-10 text-xs text-neutral-400';
+            empty.textContent = 'No local audio imported yet. Add MP3, WAV, M4A, or OGG files you own.';
+            container.appendChild(empty);
+          } else {
+            localTracks.forEach(track => container.appendChild(createLibRow(track, false)));
+          }
+        } else if (currentLibTab === 'playlists') {
+          savedState.playlists.forEach(pl => {
+            const card = document.createElement('div');
+            card.className = 'rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-2';
+            const header = document.createElement('div');
+            header.className = 'flex items-center justify-between';
+            header.innerHTML = `
+              <div>
+                <div class="text-xs font-medium text-white">${pl.name}</div>
+                <div class="text-[10px] text-neutral-400">${pl.tracks.length} tracks</div>
+              </div>
+              <button type="button" class="add-cur-btn text-[10px] px-2.5 py-1 rounded-full border border-white/15 text-neutral-200 hover:bg-white/15">+ Add Current</button>
+            `;
+            header.querySelector('.add-cur-btn').addEventListener('click', () => {
+              if (!AudioEngine.currentTrack) {
+                showToast('Play a song first to add it');
+                return;
+              }
+              if (!pl.tracks.some(t => t.id === AudioEngine.currentTrack.id)) {
+                pl.tracks.unshift(AudioEngine.currentTrack);
+                persistState();
+                renderLibrary();
+                showToast(`Added to ${pl.name}`);
+              } else {
+                showToast('Already in playlist');
+              }
+            });
+            card.appendChild(header);
+
+            pl.tracks.forEach(t => card.appendChild(createLibRow(t, false)));
+            container.appendChild(card);
+          });
+        }
+      }
+
+      function createLibRow(track, removableFav) {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2.5 p-2 rounded-xl hover:bg-white/10 transition cursor-pointer';
+        row.innerHTML = `
+          <img src="${track.artworkUrl || generateMonoArtwork(track)}" alt="" class="w-9 h-9 rounded-lg object-cover grayscale border border-white/10 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-medium text-white truncate">${track.title}</div>
+            <div class="text-[10px] text-neutral-400 truncate">${track.artist}</div>
+          </div>
+          ${removableFav ? `<button type="button" class="rm-btn text-[10px] text-neutral-400 hover:text-white px-2">Remove</button>` : `<span class="text-[10px] text-neutral-400">Play</span>`}
+        `;
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('.rm-btn')) {
+            toggleFavourite(track);
+            return;
+          }
+          closeLibrary();
+          placeSearchedPosterAhead(track);
+        });
+        return row;
+      }
+
+      function openSearch() {
+        const m = document.getElementById('searchModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        const input = document.getElementById('searchInput');
+        setTimeout(() => input.focus(), 60);
+        runSearch(input.value);
+      }
+      function closeSearch() {
+        closeEmbeddedWebView();
+        const m = document.getElementById('searchModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+      function openLibrary() {
+        const d = document.getElementById('libraryDrawer');
+        d.classList.remove('hidden');
+        d.classList.add('flex');
+        renderLibrary();
+      }
+      function closeLibrary() {
+        const d = document.getElementById('libraryDrawer');
+        d.classList.add('hidden');
+        d.classList.remove('flex');
+      }
+
+      function openSettings() {
+        const m = document.getElementById('settingsModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        renderSettings();
+      }
+      function closeSettings() {
+        const m = document.getElementById('settingsModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+
+      function isSafeExternalUrl(raw) {
+        try {
+          const u = new URL(raw);
+          return u.protocol === 'https:' || u.protocol === 'http:';
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function renderSettings() {
+        // 1. Modular authorized adapters
+        const adapterList = document.getElementById('adapterList');
+        adapterList.innerHTML = '';
+        MusicSourceRegistry.getAll().forEach(adapter => {
+          const enabled = MusicSourceRegistry.isEnabled(adapter.id);
+          const row = document.createElement('div');
+          row.className = 'rounded-xl border border-white/10 bg-white/[0.03] p-3 flex items-center justify-between gap-3';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-medium text-white">${adapter.name}</span>
+                <span class="text-[9px] tracking-wider uppercase px-2 py-0.5 rounded-full bg-white/10 text-neutral-300">${adapter.type}</span>
+              </div>
+              <p class="text-[11px] text-neutral-400 mt-0.5">${adapter.description}</p>
+            </div>
+            <button type="button" class="toggle-adapter-btn shrink-0 px-3 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase border transition ${enabled ? 'bg-white text-black border-white' : 'bg-transparent text-neutral-400 border-white/20 hover:text-white'}">${enabled ? 'Active' : 'Off'}</button>
+          `;
+          row.querySelector('.toggle-adapter-btn').addEventListener('click', () => {
+            MusicSourceRegistry.toggle(adapter.id);
+          });
+          adapterList.appendChild(row);
+        });
+
+        // 2. Local file count
+        document.getElementById('localCountNote').textContent = `${localTracks.length} local track(s) imported this session`;
+
+        // 3. External user-provided links (VidMate + user-added)
+        const extList = document.getElementById('externalLinksList');
+        extList.innerHTML = '';
+        if (savedState.externalSources.length === 0) {
+          extList.innerHTML = `<div class="text-[11px] text-neutral-500 py-3 text-center border border-dashed border-white/15 rounded-xl">No external links saved. Add one below.</div>`;
+        } else {
+          savedState.externalSources.forEach(src => {
+            const safeUrl = isSafeExternalUrl(src.url) ? src.url : '#';
+            const card = document.createElement('div');
+            card.className = 'rounded-xl border border-white/10 bg-white/[0.03] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+            card.innerHTML = `
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-medium text-white truncate">${src.name}</span>
+                  <span class="text-[9px] tracking-wider uppercase px-2 py-0.5 rounded-full bg-white/10 text-neutral-300">External</span>
+                </div>
+                <div class="text-[10px] text-neutral-400 truncate mt-0.5">${src.note || src.url}</div>
+                <div class="text-[10px] text-neutral-500 truncate mt-0.5">${src.url}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[10px] font-medium tracking-wider uppercase transition">Open</a>
+                <button type="button" class="rm-ext-btn px-2.5 py-1.5 rounded-full border border-white/15 hover:bg-white/10 text-neutral-400 hover:text-white text-[10px] transition">Remove</button>
+              </div>
+            `;
+            card.querySelector('.rm-ext-btn').addEventListener('click', () => {
+              savedState.externalSources = savedState.externalSources.filter(s => s.id !== src.id);
+              persistState();
+              renderSettings();
+              showToast(`Removed ${src.name}`);
+            });
+            extList.appendChild(card);
+          });
+        }
+
+        // 4. Mood engine toggle state
+        const mBtn = document.getElementById('moodEngineToggle');
+        if (savedState.moodEngineEnabled) {
+          mBtn.textContent = 'ON';
+          mBtn.className = 'px-3 py-1.5 rounded-full border border-white bg-white text-black text-[10px] font-semibold tracking-wider uppercase shrink-0';
+        } else {
+          mBtn.textContent = 'OFF';
+          mBtn.className = 'px-3 py-1.5 rounded-full border border-white/25 bg-transparent text-neutral-300 text-[10px] font-semibold tracking-wider uppercase shrink-0';
+        }
+      }
+
+      function handleLocalFilesSelected(fileList) {
+        const files = Array.from(fileList || []).filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(f.name));
+        if (files.length === 0) {
+          showToast('Please select valid audio files');
+          return;
+        }
+        let firstImported = null;
+        files.forEach((file, idx) => {
+          const clean = file.name.replace(/\.[^/.]+$/, '').replace(/[_]+/g, ' ').trim();
+          const parts = clean.split(' - ');
+          const artist = parts.length > 1 ? parts[0].trim() : 'Local Library';
+          const title = parts.length > 1 ? parts.slice(1).join(' - ').trim() : clean;
+          const objUrl = URL.createObjectURL(file);
+          const track = {
+            id: `local-${Date.now()}-${idx}`,
+            title: title || file.name,
+            singer: artist,
+            artist,
+            album: 'Device Audio',
+            category: 'Local File',
+            previewUrl: objUrl,
+            duration: 180,
+            source: 'local',
+            adapterId: 'local-files',
+            seed: Math.floor(Math.random() * 999)
+          };
+          localTracks.unshift(track);
+          if (!firstImported) firstImported = track;
+        });
+        renderSettings();
+        if (currentLibTab === 'local') renderLibrary();
+        if (firstImported) {
+          closeSettings();
+          placeSearchedPosterAhead(firstImported);
+          showToast(`Imported ${files.length} local file(s) — spawning poster`);
+        }
+      }
+
+      // ============================================================
+      // 9. EVENT LISTENERS (EVERY CONTROL WIRED)
+      // ============================================================
+      const unlockAudioGesture = () => {
+        if (!WORLD.hasInteracted) {
+          WORLD.hasInteracted = true;
+          AudioEngine.ensureCtx();
+          document.getElementById('startHint').classList.add('hidden');
+        }
+      };
+
+      document.getElementById('startHint').addEventListener('click', () => {
+        unlockAudioGesture();
+        const nextP = findNextUpcomingPoster(420);
+        if (nextP) placeSearchedPosterAhead(nextP.track);
+      });
+
+      // Canvas click: select a poster directly, or jump!
+      canvas.addEventListener('click', (e) => {
+        unlockAudioGesture();
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        // Check if user clicked on a visible poster
+        for (const p of WORLD.posters) {
+          const px = p.x - WORLD.cameraX;
+          const py = groundY - p.yOffset;
+          if (Math.abs(mx - px) < p.w * 0.6 && Math.abs(my - py) < p.h * 0.6) {
+            if (!p.hit && (p.x - BOY.x) > 0 && (p.x - BOY.x) < 260) {
+              triggerJumpForPoster(p);
+            } else {
+              // Play immediately & spawn echo hit visual
+              p.hit = false;
+              executePosterHit(p);
+            }
+            return;
+          }
+        }
+        // Otherwise manual jump toward upcoming poster
+        triggerJumpForPoster(findNextUpcomingPoster(360));
+      });
+
+      document.getElementById('playPauseBtn').addEventListener('click', () => {
+        unlockAudioGesture();
+        AudioEngine.togglePlayPause();
+      });
+      document.getElementById('nextBtn').addEventListener('click', () => {
+        unlockAudioGesture();
+        playNextTrack();
+      });
+      document.getElementById('prevBtn').addEventListener('click', () => {
+        unlockAudioGesture();
+        playPrevTrack();
+      });
+      document.getElementById('favBtn').addEventListener('click', () => {
+        toggleFavourite(AudioEngine.currentTrack);
+      });
+      document.getElementById('manualJumpBtn').addEventListener('click', () => {
+        unlockAudioGesture();
+        triggerJumpForPoster(findNextUpcomingPoster(360));
+      });
+      document.getElementById('seekSlider').addEventListener('input', (e) => {
+        AudioEngine.seek(parseFloat(e.target.value));
+      });
+      document.getElementById('volumeSlider').addEventListener('input', (e) => {
+        unlockAudioGesture();
+        AudioEngine.setVolume(parseFloat(e.target.value));
+      });
+      document.getElementById('muteBtn').addEventListener('click', () => {
+        unlockAudioGesture();
+        AudioEngine.setMuted(!AudioEngine.muted);
+        showToast(AudioEngine.muted ? 'Audio muted' : 'Audio unmuted');
+      });
+
+      const speeds = [0.75, 1.0, 1.35];
+      let speedIdx = 1;
+      document.getElementById('speedBtn').addEventListener('click', (e) => {
+        speedIdx = (speedIdx + 1) % speeds.length;
+        WORLD.speedMult = speeds[speedIdx];
+        e.target.textContent = `${WORLD.speedMult.toFixed(1)}×`;
+      });
+
+      document.getElementById('autoJumpToggle').addEventListener('click', () => {
+        WORLD.autoJump = !WORLD.autoJump;
+        const dot = document.getElementById('autoJumpDot');
+        dot.classList.toggle('bg-white', WORLD.autoJump);
+        dot.classList.toggle('bg-neutral-500', !WORLD.autoJump);
+        dot.classList.toggle('shadow-[0_0_8px_#fff]', WORLD.autoJump);
+        showToast(WORLD.autoJump ? 'Auto Hit enabled' : 'Auto Hit paused (manual jump)');
+      });
+
+      document.getElementById('rainToggleBtn').addEventListener('click', () => {
+        unlockAudioGesture();
+        AudioEngine.setRain(!AudioEngine.rainEnabled);
+        showToast(AudioEngine.rainEnabled ? 'Ambient rain on' : 'Ambient rain off');
+      });
+
+      // Search UI
+      document.getElementById('openSearchBtn').addEventListener('click', openSearch);
+      document.getElementById('closeSearchBtn').addEventListener('click', closeSearch);
+      document.getElementById('searchModal').addEventListener('click', (e) => {
+        if (e.target.id === 'searchModal') closeSearch();
+      });
+      document.getElementById('searchSubmitBtn').addEventListener('click', () => {
+        runSearch(document.getElementById('searchInput').value, true);
+      });
+      document.getElementById('searchInput').addEventListener('input', updateClearSearchBtn);
+      document.getElementById('searchInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') runSearch(e.target.value, true);
+      });
+      document.getElementById('clearSearchInputBtn').addEventListener('click', () => {
+        document.getElementById('searchInput').value = '';
+        updateClearSearchBtn();
+        runSearch('', false);
+        document.getElementById('searchInput').focus();
+      });
+      document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        savedState.searchHistory = [];
+        persistState();
+        renderSearchHistory();
+        showToast('Search history cleared');
+      });
+      document.getElementById('closeWebViewBtn').addEventListener('click', () => {
+        closeEmbeddedWebView();
+        runSearch(document.getElementById('searchInput').value, false);
+      });
+      document.querySelectorAll('.quick-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const q = btn.getAttribute('data-query');
+          document.getElementById('searchInput').value = q;
+          updateClearSearchBtn();
+          runSearch(q, true);
+        });
+      });
+
+      // Settings & Music Sources UI
+      document.getElementById('openSettingsBtn').addEventListener('click', openSettings);
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+      document.getElementById('settingsModal').addEventListener('click', (e) => {
+        if (e.target.id === 'settingsModal') closeSettings();
+      });
+      document.getElementById('importLocalBtn').addEventListener('click', () => {
+        document.getElementById('localFileInput').click();
+      });
+      document.getElementById('localFileInput').addEventListener('change', (e) => {
+        handleLocalFilesSelected(e.target.files);
+        e.target.value = '';
+      });
+      document.getElementById('addExternalSourceForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('extSourceName').value.trim();
+        const note = document.getElementById('extSourceNote').value.trim();
+        const url = document.getElementById('extSourceUrl').value.trim();
+        if (!name || !isSafeExternalUrl(url)) {
+          showToast('Enter a valid http:// or https:// URL');
+          return;
+        }
+        savedState.externalSources.unshift({
+          id: `ext-${Date.now()}`,
+          name,
+          url,
+          note: note || 'User-provided external music link',
+          enabled: true,
+          userProvided: true
+        });
+        persistState();
+        e.target.reset();
+        renderSettings();
+        showToast(`Added ${name} to Music Sources`);
+      });
+      document.getElementById('moodEngineToggle').addEventListener('click', () => {
+        savedState.moodEngineEnabled = !savedState.moodEngineEnabled;
+        persistState();
+        applyMoodForTrack(AudioEngine.currentTrack);
+        renderSettings();
+        showToast(savedState.moodEngineEnabled ? 'Mood animation engine enabled' : 'Mood animation engine paused');
+      });
+
+      // Library UI
+      document.getElementById('openLibraryBtn').addEventListener('click', openLibrary);
+      document.getElementById('closeLibraryBtn').addEventListener('click', closeLibrary);
+      document.getElementById('libraryDrawer').addEventListener('click', (e) => {
+        if (e.target.id === 'libraryDrawer') closeLibrary();
+      });
+      document.querySelectorAll('.lib-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          currentLibTab = tab.getAttribute('data-tab');
+          document.querySelectorAll('.lib-tab').forEach(t => {
+            const active = t === tab;
+            t.classList.toggle('border-white', active);
+            t.classList.toggle('text-white', active);
+            t.classList.toggle('border-transparent', !active);
+            t.classList.toggle('text-neutral-400', !active);
+          });
+          renderLibrary();
+        });
+      });
+      document.getElementById('createPlaylistBtn').addEventListener('click', () => {
+        const input = document.getElementById('newPlaylistInput');
+        const name = input.value.trim();
+        if (!name) return;
+        savedState.playlists.unshift({ id: `pl-${Date.now()}`, name, tracks: [] });
+        input.value = '';
+        persistState();
+        renderLibrary();
+        showToast(`Created playlist "${name}"`);
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        const inInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+        if (e.key === 'Escape') {
+          closeSearch();
+          closeLibrary();
+          closeSettings();
+          return;
+        }
+        if (inInput) return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          unlockAudioGesture();
+          triggerJumpForPoster(findNextUpcomingPoster(360));
+        } else if (e.key === '/' || (e.key === 'k' && (e.metaKey || e.ctrlKey))) {
+          e.preventDefault();
+          openSearch();
+        } else if (e.key.toLowerCase() === 'p') {
+          unlockAudioGesture();
+          AudioEngine.togglePlayPause();
+        } else if (e.key === 'ArrowRight') {
+          unlockAudioGesture();
+          playNextTrack();
+        } else if (e.key === 'ArrowLeft') {
+          unlockAudioGesture();
+          playPrevTrack();
+        } else if (e.key.toLowerCase() === 'm') {
+          AudioEngine.setMuted(!AudioEngine.muted);
+        } else if (e.key.toLowerCase() === 'f') {
+          toggleFavourite(AudioEngine.currentTrack);
+        }
+      });
+
+      // Initial render setup
+      updatePlayerUI();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
